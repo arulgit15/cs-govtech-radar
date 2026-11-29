@@ -3,8 +3,10 @@
 from datetime import date, timedelta
 
 from src.models import DegreeMatrix, VerifiedJob
+from src.radar.date_parser import is_job_live, parse_indian_date, resolve_deadline
 from src.radar.pdf_extractor import slice_mixed_pages
-from src.radar.scorer import score_opportunity
+from src.radar.scorer import parse_days_remaining, score_opportunity
+from src.radar.third_party_discovery import extract_official_urls_from_html
 from src.radar.verifier import compute_source_confidence, is_official_domain
 
 
@@ -15,6 +17,8 @@ def test_official_domain_allowlist_blocks_aggregators():
     assert is_official_domain("https://www.iitb.ac.in/career") is True
     assert is_official_domain("https://www.sarkariresult.com/nic-job") is False
     assert is_official_domain("https://www.freejobalert.com/psu") is False
+    assert is_official_domain("https://www.careerpower.in/blog/jobs") is False
+    assert is_official_domain("https://www.indgovtjobs.in/2026/09/isro.html") is False
 
 
 def test_source_confidence_hard_blocks_unofficial():
@@ -105,3 +109,48 @@ def test_mixed_pdf_slicer_extracts_deep_cs_page_out_of_20_pages():
     assert "PAGE 1" in sliced
     assert "PAGE 15" in sliced
     assert "PAGE 8" not in sliced
+
+
+def test_indian_date_parser_and_strict_live_guard():
+    ref = date(2026, 11, 29)
+    assert parse_indian_date("9th December 2026") == date(2026, 12, 9)
+    assert parse_indian_date("09th October 2026") == date(2026, 10, 9)
+    assert parse_indian_date("28.09.2026") == date(2026, 9, 28)
+    assert parse_indian_date("August 17, 2026") == date(2026, 8, 17)
+    assert resolve_deadline("30 days from publication in Employment News", "2026-10-07") == date(2026, 11, 6)
+
+    assert is_job_live("9th December 2026", today=ref)[0] is True
+    assert is_job_live("09th October 2026", today=ref)[0] is False
+    assert is_job_live("28.09.2026", today=ref)[0] is False
+    assert is_job_live("30 days from publication", notification_date_str="2026-10-07", today=ref)[0] is False
+    assert is_job_live("Not Disclosed", job_id="CORP/II/02/2020-DL_SelectionList", today=ref)[0] is False
+    assert parse_days_remaining("Not Disclosed", today=ref) == 0
+
+
+def test_expired_indian_date_blocked_in_scorer():
+    ref = date(2026, 11, 29)
+    job = VerifiedJob(
+        job_id="CDAC-OLD",
+        organization="C-DAC",
+        org_category="R&D",
+        job_title="Project Engineer",
+        has_cs_it_post=True,
+        role_track="IT_Software",
+        recruitment_type="Contract",
+        official_url="https://www.cdac.in/",
+        deadline="09th October 2026",
+        source_confidence_score=95,
+    )
+    _, _, prio = score_opportunity(job, today=ref)
+    assert prio == "Blocked_Verify"
+
+
+def test_third_party_extractor_keeps_only_official_urls():
+    html = """
+    <a href="https://www.careerpower.in/blog/wp-content/uploads/copy.pdf">Mirror PDF</a>
+    <a href="https://slprb.ap.gov.in/apply-online/notif.pdf">Official PDF</a>
+    <a href="https://www.freejobalert.com/other">Other</a>
+    <a href="https://www.isro.gov.in/Careers.html">ISRO</a>
+    """
+    urls = extract_official_urls_from_html(html)
+    assert urls == ["https://slprb.ap.gov.in/apply-online/notif.pdf", "https://www.isro.gov.in/Careers.html"]

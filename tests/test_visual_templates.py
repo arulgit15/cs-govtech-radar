@@ -1,6 +1,14 @@
 """Tests for deterministic video package, scene HTML, and 3-archetype thumbnail HTML."""
 
 from src.ai.gemini_pipeline import build_deterministic_video_package
+from src.audio.tts_engine import SceneAudioResult
+from src.integrations.seo_formatter import (
+    build_seo_long_metadata,
+    build_seo_short_metadata,
+    format_chapters_from_audio,
+    pick_playlist_title,
+    sanitize_url_newlines,
+)
 from src.models import DegreeMatrix, VerifiedJob
 from src.thumbnails.generate_thumbnails import _default_variants, build_thumbnail_html
 from src.video.scene_renderer import build_scene_html
@@ -46,3 +54,34 @@ def test_three_unique_thumbnail_archetypes_generated():
         assert "width: 1280px; height: 720px;" in thumb_html
         assert "CS GOVTECH RADAR" in thumb_html
         assert "data:image/png;base64," in thumb_html
+
+
+def test_seo_formatter_chapters_urls_and_shorts_bridge(tmp_path):
+    job = _sample_job()
+    pkg = build_deterministic_video_package(job)
+    pkg.recommended_title = "CS GovTech Radar: ISRO Scientist CS Recruitment 2026 Permanent Level-10 Guide"
+    pkg.description = "Summary line. Portal: https://www.isro.gov.in/Careers.htmlOfficial PDF: https://www.isro.gov.in/advt.pdf"
+    pkg.pinned_comment = "Apply: https://dic.gov.in/careersCentre for Dev"
+
+    fixed_url_text = sanitize_url_newlines(pkg.pinned_comment)
+    assert "https://dic.gov.in/careers\nCentre" in fixed_url_text
+
+    auds = [
+        SceneAudioResult(scene_id=s.scene_id, wav_path=tmp_path / f"s{s.scene_id}.wav", duration_sec=20.0, subtitle_text="x")
+        for s in pkg.long_scenes
+    ]
+    chapters = format_chapters_from_audio(pkg.long_scenes, auds)
+    assert chapters.startswith("00:00 ")
+    assert "00:20 " in chapters
+
+    long_meta = build_seo_long_metadata(job, pkg, auds)
+    assert not long_meta["title"].startswith("CS GovTech Radar:")
+    assert len(long_meta["title"]) <= 72
+    assert "CHAPTERS:\n00:00 " in long_meta["description"]
+    assert "#" in long_meta["description"].splitlines()[-1]
+
+    short_meta = build_seo_short_metadata(job, pkg, long_url="https://youtu.be/sr-CCMne0Bc")
+    assert short_meta["title"].endswith("#Shorts")
+    assert "https://youtu.be/sr-CCMne0Bc" in short_meta["description"]
+    assert pick_playlist_title(job, is_short=False) == "Permanent & Core CS/IT Govt Recruitments"
+    assert pick_playlist_title(job, is_short=True) == "Quick CS & IT Govt Job Alerts (#Shorts)"

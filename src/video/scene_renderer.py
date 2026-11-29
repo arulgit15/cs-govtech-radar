@@ -95,9 +95,10 @@ def build_scene_html(
         </div>
         """
 
-    pad = "72px 64px" if is_short else "64px 88px"
-    h1_size = "68px" if is_short else "64px"
-    li_size = "38px" if is_short else "34px"
+    # On 9:16 Shorts, reserve right 140px (Like/Comment buttons) and bottom 380px (title/Subscribe UI)
+    pad = "120px 140px 380px 56px" if is_short else "64px 88px"
+    h1_size = "62px" if is_short else "64px"
+    li_size = "36px" if is_short else "34px"
 
     return f"""<!DOCTYPE html>
 <html lang="en">

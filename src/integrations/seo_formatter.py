@@ -1,0 +1,223 @@
+"""YouTube Long-Form & Shorts SEO formatter, real-duration chapters, URL cleaner, and playlist router."""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from src.audio.tts_engine import SceneAudioResult
+from src.models import SceneSpec, VerifiedJob, VideoPackage
+
+# Fix occasional LLM-glued URLs like "https://dic.gov.in/careersCentre for..."
+_GLUED_URL_SUFFIX_RE = re.compile(
+    r"(https?://[A-Za-z0-9._~:/?#%@!$&()*+,;=-]+?\.(?:php|html|htm|aspx|jsp|pdf)|"
+    r"https?://[A-Za-z0-9._~:/?#%@!$&()*+,;=-]+?/(?:careers|career|jobs|current_jobs))"
+    r"(?=[A-Z][a-z])"
+)
+_BARE_URL_RE = re.compile(r"https?://[^\s<>]+")
+
+
+def sanitize_url_newlines(text: str) -> str:
+    """Prevent words from gluing onto official URLs so YouTube links stay valid."""
+    if not text:
+        return ""
+    fixed = _GLUED_URL_SUFFIX_RE.sub(r"\1\n", text)
+    # Strip trailing punctuation glued onto URLs by prose
+    lines = []
+    for line in fixed.splitlines():
+        clean_line = re.sub(r"(https?://\S+?)[.,;]+(?=\s|$)", r"\1", line.strip())
+        lines.append(clean_line)
+    return "\n".join(lines).strip()
+
+
+def format_chapters_from_audio(scenes: list[SceneSpec], scene_audios: list[SceneAudioResult]) -> str:
+    """Build exact MM:SS YouTube Chapters aligned with actual rendered scene durations."""
+    if not scenes or len(scenes) != len(scene_audios):
+        return ""
+    cursor = 0.0
+    lines: list[str] = []
+    for idx, (scene, audio_meta) in enumerate(zip(scenes, scene_audios)):
+        total_sec = 0 if idx == 0 else max(1, int(round(cursor)))
+        mins, secs = divmod(total_sec, 60)
+        label = re.sub(r"^\d+\s*\|\s*", "", (scene.section_label or scene.headline)).strip()
+        lines.append(f"{mins:02d}:{secs:02d} {label[:65]}")
+        cursor += audio_meta.duration_sec
+    return "\n".join(lines)
+
+
+def pick_search_first_title(job: VerifiedJob, pkg: VideoPackage, max_len: int = 72) -> str:
+    """Select the highest-intent search-first title without weak channel-name prefixing."""
+    candidates = [pkg.recommended_title] + list(pkg.seo_titles or [])
+    cleaned_cands: list[str] = []
+    for cand in candidates:
+        t = re.sub(r"^CS\s*GovTech\s*Radar\s*:\s*", "", (cand or "").strip(), flags=re.IGNORECASE).strip()
+        if t:
+            cleaned_cands.append(t)
+
+    for cand in cleaned_cands:
+        if len(cand) <= max_len:
+            return cand
+
+    if cleaned_cands:
+        # Word-safe trim within max_len
+        trimmed = cleaned_cands[0][:max_len].rsplit(" ", 1)[0].strip(" -|:,")
+        if trimmed:
+            return trimmed
+
+    org_short = job.organization.split("(")[0].strip()
+    fallback = f"{org_short} {job.job_title} 2026 | Eligibility & Pay"
+    return fallback[:max_len].rsplit(" ", 1)[0]
+
+
+def _normalize_hashtags(tags: list[str], extra: tuple[str, ...] = ()) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in list(extra) + list(tags or []):
+        token = re.sub(r"[^A-Za-z0-9]", "", (raw or "").lstrip("#"))
+        if not token:
+            continue
+        tag = f"#{token}"
+        if tag.lower() not in seen:
+            seen.add(tag.lower())
+            out.append(tag)
+        if len(out) >= 6:
+            break
+    return out
+
+
+def _clean_tags_list(hashtags: list[str], extra: tuple[str, ...] = ()) -> list[str]:
+    tags: list[str] = []
+    seen: set[str] = set()
+    total_chars = 0
+    for raw in list(extra) + list(hashtags or []):
+        t = re.sub(r"[^A-Za-z0-9 &+-]", "", (raw or "").lstrip("#")).strip()
+        if not t or t.lower() in seen:
+            continue
+        if total_chars + len(t) + 1 > 440 or len(tags) >= 15:
+            break
+        seen.add(t.lower())
+        tags.append(t)
+        total_chars += len(t) + 1
+    return tags
+
+
+def _official_links_block(job: VerifiedJob, cleaned_source: str) -> str:
+    """Emit guaranteed newline-clean official portal, PDF, and apply links."""
+    if job.job_id.startswith("WEEKLY-"):
+        urls: list[str] = []
+        seen: set[str] = set()
+        for match in _BARE_URL_RE.findall(cleaned_source):
+            u = match.rstrip(").,;")
+            if u not in seen:
+                seen.add(u)
+                urls.append(u)
+        if urls:
+            return "VERIFIED OFFICIAL PORTALS:\n" + "\n".join(f"- {u}" for u in urls)
+        return f"Official Portal: {job.official_url}"
+
+    lines = [f"- Official Portal: {job.official_url}"]
+    if job.notification_pdf and job.notification_pdf != job.official_url:
+        lines.append(f"- Notification PDF: {job.notification_pdf}")
+    if job.apply_portal_url and job.apply_portal_url not in (job.official_url, job.notification_pdf):
+        lines.append(f"- Apply Online: {job.apply_portal_url}")
+    return "VERIFIED OFFICIAL LINKS:\n" + "\n".join(lines)
+
+
+def build_seo_long_metadata(
+    job: VerifiedJob,
+    pkg: VideoPackage,
+    scene_audios: list[SceneAudioResult],
+) -> dict[str, Any]:
+    """Build complete Long-Form SEO title, structured description + chapters + hashtags, and comment."""
+    title = pick_search_first_title(job, pkg, max_len=72)
+    clean_desc = sanitize_url_newlines(pkg.description)
+    # Remove trailing raw hashtag blocks from LLM body so bottom hashtags appear cleanly once
+    clean_desc = re.sub(r"(?:\s*#[A-Za-z0-9_]+)+\s*$", "", clean_desc).strip()
+
+    chapters = format_chapters_from_audio(pkg.long_scenes, scene_audios)
+    links_block = _official_links_block(job, clean_desc)
+    hashtags = _normalize_hashtags(
+        pkg.hashtags,
+        extra=("CSGovtJobs", "BTechCSE", "MCAJobs", "CSGovTechRadar"),
+    )
+    bottom_hashtags = " ".join(hashtags[:5])
+
+    sections = [
+        clean_desc,
+        f"CHAPTERS:\n{chapters}" if chapters else "",
+        links_block,
+        "Verify exact eligibility & latest corrigenda on the official portal before paying fees.",
+        bottom_hashtags,
+    ]
+    full_description = "\n\n".join(s for s in sections if s)[:4900]
+
+    pinned_clean = sanitize_url_newlines(pkg.pinned_comment)
+    pinned_clean = re.sub(r"(?:\s*#[A-Za-z0-9_]+)+\s*$", "", pinned_clean).strip()
+    poll = (
+        "Which option matches you? Reply below so we prioritize matching alerts:\n"
+        "1) BTech CS / IT\n"
+        "2) MCA / MSc CS\n"
+        "3) BCA / BSc CS / Diploma\n"
+        "4) Looking for No-GATE Permanent Govt Jobs"
+    )
+    full_comment = f"{pinned_clean}\n\n{links_block}\n\n{poll}".strip()[:9000]
+
+    tags = _clean_tags_list(
+        hashtags,
+        extra=(job.organization.split("(")[0].strip(), job.job_title, "CS Govt Jobs", "IT Govt Jobs", "BTech CSE", "MCA Govt Jobs"),
+    )
+    return {
+        "title": title,
+        "description": full_description,
+        "tags": tags,
+        "pinned_comment": full_comment,
+    }
+
+
+def build_seo_short_metadata(
+    job: VerifiedJob,
+    pkg: VideoPackage,
+    long_url: str = "",
+) -> dict[str, Any]:
+    """Build Short-specific punchy title, Long-Form funnel description, and engagement comment."""
+    org_short = job.organization.split("(")[0].strip()
+    raw_head = pkg.short_scenes[0].headline if pkg.short_scenes else job.job_title
+    core = raw_head if org_short.lower() in raw_head.lower() else f"{org_short}: {raw_head}"
+    core = re.sub(r"#Shorts", "", core, flags=re.IGNORECASE).strip(" -|:")
+    if len(core) > 64:
+        core = core[:64].rsplit(" ", 1)[0].strip(" -|:")
+    short_title = f"{core} #Shorts"
+
+    bridge = f"Full Official Breakdown, Eligibility & PDFs: {long_url}\n\n" if long_url else ""
+    summary = (pkg.short_scenes[0].narration if pkg.short_scenes else pkg.description[:180]).strip()
+    links_block = _official_links_block(job, sanitize_url_newlines(pkg.description))
+    hashtags = _normalize_hashtags(pkg.hashtags, extra=("Shorts", "CSGovtJobs", "ITJobs", "BTechCSE"))
+
+    description = (
+        f"{bridge}{summary}\n\n{links_block}\n\n{' '.join(hashtags[:5])}"
+    )[:4900]
+
+    comment = (
+        f"{f'Watch Full Breakdown + Degree Matrix: {long_url}' + chr(10) + chr(10) if long_url else ''}"
+        f"{links_block}\n\n"
+        f"Comment your degree (BTech / MCA / BCA / BSc) for matching CS alerts!"
+    )[:9000]
+
+    tags = _clean_tags_list(hashtags, extra=("Shorts", org_short, job.job_title, "CS Govt Jobs"))
+    return {
+        "title": short_title,
+        "description": description,
+        "tags": tags,
+        "pinned_comment": comment,
+    }
+
+
+def pick_playlist_title(job: VerifiedJob, is_short: bool = False) -> str:
+    """Route uploaded video cleanly to the matching channel playlist for session growth."""
+    if is_short:
+        return "Quick CS & IT Govt Job Alerts (#Shorts)"
+    if job.job_id.startswith("WEEKLY-"):
+        return "Sunday Weekly CS Recruitment Radar"
+    if job.org_category in ("Core Evergreen", "CS Jobs vs Private", "Prep & Traps", "State PSC & Teaching", "GovTech Future") or job.job_id.startswith("EG-"):
+        return "CS Govt Career Roadmaps & Eligibility Guides"
+    return "Permanent & Core CS/IT Govt Recruitments"

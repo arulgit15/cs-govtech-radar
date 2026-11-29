@@ -16,6 +16,11 @@ from src.ai.gemini_pipeline import (
 )
 from src.audio.tts_engine import synthesize_scenes
 from src.config import OUTPUT_DIR, get_env
+from src.integrations.seo_formatter import (
+    build_seo_long_metadata,
+    build_seo_short_metadata,
+    pick_playlist_title,
+)
 from src.integrations.sheets_client import SheetsClient
 from src.integrations.youtube_uploader import count_today_channel_uploads, upload_video
 from src.models import VerifiedJob, VideoPackage
@@ -44,6 +49,7 @@ async def render_and_upload_package(
 
     long_mp4: Optional[Path] = None
     long_srt: Optional[Path] = None
+    long_scene_auds = []
     if mode == "APPROVED_LONG":
         long_audio_dir = job_dir / "audio_long"
         long_scene_auds, long_wav, long_srt = await synthesize_scenes(
@@ -77,6 +83,7 @@ async def render_and_upload_package(
         burn_subtitles=True,
     )
 
+    long_meta = build_seo_long_metadata(job, pkg, long_scene_auds)
     long_url = ""
     short_url = ""
     upload_status = "Rendered_Local"
@@ -88,26 +95,28 @@ async def render_and_upload_package(
             if long_mp4 and long_mp4.exists():
                 long_url, st_long = upload_video(
                     video_path=long_mp4,
-                    title=pkg.recommended_title,
-                    description=pkg.description,
-                    tags=pkg.hashtags,
+                    title=long_meta["title"],
+                    description=long_meta["description"],
+                    tags=long_meta["tags"],
                     thumbnail_path=thumb_paths[0] if thumb_paths else None,
                     srt_path=long_srt,
-                    comment_text=pkg.pinned_comment,
+                    comment_text=long_meta["pinned_comment"],
                     privacy_status=target_privacy,
+                    playlist_title=pick_playlist_title(job, is_short=False),
                 )
                 actual_states.append(st_long)
 
-            short_title = f"{job.organization.split('(')[0].strip()}: {job.job_title} #Shorts"
+            short_meta = build_seo_short_metadata(job, pkg, long_url=long_url)
             short_url, st_short = upload_video(
                 video_path=short_mp4,
-                title=short_title[:95],
-                description=pkg.description,
-                tags=pkg.hashtags + ["Shorts"],
+                title=short_meta["title"],
+                description=short_meta["description"],
+                tags=short_meta["tags"],
                 thumbnail_path=None,
                 srt_path=short_srt,
-                comment_text=pkg.pinned_comment,
+                comment_text=short_meta["pinned_comment"],
                 privacy_status=target_privacy,
+                playlist_title=pick_playlist_title(job, is_short=True),
             )
             actual_states.append(st_short)
 
@@ -122,8 +131,8 @@ async def render_and_upload_package(
 
     return {
         "job_id": job.job_id,
-        "recommended_title": pkg.recommended_title,
-        "pinned_comment": pkg.pinned_comment,
+        "recommended_title": long_meta["title"],
+        "pinned_comment": long_meta["pinned_comment"],
         "long_mp4": str(long_mp4) if long_mp4 else "",
         "short_mp4": str(short_mp4),
         "thumbnails": [str(p) for p in thumb_paths],

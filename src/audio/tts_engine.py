@@ -20,7 +20,8 @@ from src.models import SceneSpec
 logger = logging.getLogger(__name__)
 
 PIPER_CACHE_DIR = ROOT_DIR / "assets" / "piper"
-DEFAULT_PIPER_VOICE = "en_US-lessac-medium"
+DEFAULT_PIPER_VOICE = "en_GB-alan-medium"
+PIPER_VOICE_SUBPATH = "en/en_GB/alan/medium"
 
 
 @dataclass
@@ -92,18 +93,17 @@ def _ensure_piper_model() -> Optional[Path]:
     try:
         from huggingface_hub import hf_hub_download  # type: ignore
 
-        subpath = "en/en_US/lessac/medium"
         dl_onnx = Path(
             hf_hub_download(
                 repo_id="rhasspy/piper-voices",
-                filename=f"{subpath}/{DEFAULT_PIPER_VOICE}.onnx",
+                filename=f"{PIPER_VOICE_SUBPATH}/{DEFAULT_PIPER_VOICE}.onnx",
                 local_dir=str(PIPER_CACHE_DIR),
             )
         )
         dl_json = Path(
             hf_hub_download(
                 repo_id="rhasspy/piper-voices",
-                filename=f"{subpath}/{DEFAULT_PIPER_VOICE}.onnx.json",
+                filename=f"{PIPER_VOICE_SUBPATH}/{DEFAULT_PIPER_VOICE}.onnx.json",
                 local_dir=str(PIPER_CACHE_DIR),
             )
         )
@@ -132,19 +132,53 @@ def _get_piper_voice():
 _CACHED_PIPER_VOICE = None
 
 
-def _try_piper_fallback(text_chunk: str, out_wav: Path) -> bool:
+def _scene_prosody(visual_type: str, is_final: bool = False) -> tuple[str, str, float, float, float]:
+    """Return expressive per-scene modulation: (edge_rate, edge_pitch, piper_len, piper_noise, gap_sec)."""
+    vt = (visual_type or "").upper()
+    if vt in ("HOOK", "SHORT_CARD"):
+        return "+8%", "+3Hz", 0.92, 0.68, 0.35
+    if vt == "WARNING_VERDICT":
+        return "-3%", "-2Hz", 1.08, 0.58, 0.55
+    if is_final:
+        return "+5%", "+2Hz", 0.95, 0.66, 0.45
+    return "+1%", "+0Hz", 0.99, 0.62, 0.45
+
+
+def _build_piper_config(length_scale: float, noise_scale: float):
+    """Build piper SynthesisConfig when piper-tts>=1.3 is installed, else None."""
+    try:
+        from piper import SynthesisConfig  # type: ignore
+
+        return SynthesisConfig(length_scale=length_scale, noise_scale=noise_scale, noise_w_scale=0.8)
+    except Exception:
+        return None
+
+
+def _try_piper_fallback(
+    text_chunk: str,
+    out_wav: Path,
+    length_scale: float = 1.0,
+    noise_scale: float = 0.65,
+) -> bool:
     """Offline CPU synthesis using piper-tts (immune to cloud IP blocking)."""
     try:
         voice = _get_piper_voice()
         if voice is None:
             return False
+        syn_cfg = _build_piper_config(length_scale, noise_scale)
         with wave.open(str(out_wav), "wb") as wf:
             # Ensure WAV header always has valid defaults even if synthesis yields zero chunks.
             wf.setnchannels(1)
             wf.setsampwidth(2)
             wf.setframerate(22050)
             if hasattr(voice, "synthesize_wav"):
-                voice.synthesize_wav(text_chunk, wf)
+                if syn_cfg is not None:
+                    try:
+                        voice.synthesize_wav(text_chunk, wf, syn_config=syn_cfg)
+                    except TypeError:
+                        voice.synthesize_wav(text_chunk, wf)
+                else:
+                    voice.synthesize_wav(text_chunk, wf)
             else:
                 voice.synthesize(text_chunk, wf)
         return _is_chunk_valid(out_wav, text_chunk)
@@ -193,13 +227,16 @@ async def _synthesize_chunk(
     retries: int = 2,
     words_per_cue: int = 5,
     skip_edge: bool = False,
+    pitch: str = "+0Hz",
+    piper_length_scale: float = 1.0,
+    piper_noise_scale: float = 0.65,
 ) -> tuple[Path, list[CaptionCue], float, bool]:
     """Synthesize one chunk via edge-tts stream() with automatic Piper CPU fallback."""
     edge_blocked = skip_edge
     if not skip_edge:
         for attempt in range(retries):
             try:
-                comm = edge_tts.Communicate(text=text_chunk, voice=voice, rate=rate, boundary="WordBoundary")
+                comm = edge_tts.Communicate(text=text_chunk, voice=voice, rate=rate, pitch=pitch, boundary="WordBoundary")
                 word_events: list[tuple[float, float, str]] = []
                 with mp3_path.open("wb") as audio_fh:
                     async for item in comm.stream():
@@ -244,7 +281,7 @@ async def _synthesize_chunk(
                     break
             await asyncio.sleep(1.0 * (2**attempt))
 
-    if _try_piper_fallback(text_chunk, wav_path):
+    if _try_piper_fallback(text_chunk, wav_path, length_scale=piper_length_scale, noise_scale=piper_noise_scale):
         norm_wav = wav_path.with_suffix(".norm.wav")
         subprocess.run(
             [
@@ -345,28 +382,34 @@ def build_srt_from_scenes(scene_results: list[SceneAudioResult], out_srt: Path) 
     return out_srt
 
 
-async def synthesize_scenes(
+async def _synthesize_all_scenes(
     scenes: list[SceneSpec],
     work_dir: Path,
-    voice: str | None = None,
-    rate: str | None = None,
-    words_per_cue: int = 6,
-) -> tuple[list[SceneAudioResult], Path, Path]:
-    """Synthesize all scenes with chunking, WordBoundary/Piper fallback, mastering, and SRT."""
-    work_dir.mkdir(parents=True, exist_ok=True)
-    voice_id = voice or get_env("TTS_VOICE", "en-IN-PrabhatNeural")
-    rate_str = rate or get_env("TTS_RATE", "+4%")
-
+    voice_id: str,
+    default_rate: str,
+    words_per_cue: int,
+    force_piper: bool = False,
+    custom_rate: bool = False,
+) -> tuple[list[SceneAudioResult], Path, Path, bool, bool]:
+    """Internal scene synthesis returning (results, wav, srt, used_edge, switched_piper)."""
     intra_silence = work_dir / "silence_200ms.wav"
-    scene_gap = work_dir / "silence_450ms.wav"
     _make_silence_wav(0.20, intra_silence)
-    _make_silence_wav(0.45, scene_gap)
 
     scene_results: list[SceneAudioResult] = []
     all_scene_wavs: list[Path] = []
-    skip_edge = False
+    skip_edge = force_piper
+    used_edge = False
+    switched_piper = False
 
-    for scene in scenes:
+    for s_idx, scene in enumerate(scenes):
+        is_final = s_idx == len(scenes) - 1
+        p_rate, p_pitch, piper_len, piper_noise, gap_sec = _scene_prosody(scene.visual_type, is_final=is_final)
+        scene_rate = default_rate if custom_rate else p_rate
+
+        scene_gap = work_dir / f"silence_{int(round(gap_sec * 1000))}ms.wav"
+        if not scene_gap.exists():
+            _make_silence_wav(gap_sec, scene_gap)
+
         chunks = chunk_sentences(scene.narration, max_chars=750)
         chunk_wavs: list[Path] = []
         scene_cues: list[CaptionCue] = []
@@ -375,17 +418,24 @@ async def synthesize_scenes(
         for c_idx, chunk in enumerate(chunks, start=1):
             mp3_p = work_dir / f"s{scene.scene_id:02d}_c{c_idx:02d}.mp3"
             wav_p = work_dir / f"s{scene.scene_id:02d}_c{c_idx:02d}.wav"
-            wav_out, chunk_cues, chunk_dur, switched_piper = await _synthesize_chunk(
+            wav_out, chunk_cues, chunk_dur, chunk_used_piper = await _synthesize_chunk(
                 chunk,
                 voice_id,
-                rate_str,
+                scene_rate,
                 mp3_p,
                 wav_p,
                 words_per_cue=words_per_cue,
                 skip_edge=skip_edge,
+                pitch=p_pitch,
+                piper_length_scale=piper_len,
+                piper_noise_scale=piper_noise,
             )
-            if switched_piper:
+            if chunk_used_piper:
+                switched_piper = True
                 skip_edge = True
+            else:
+                used_edge = True
+
             for c in chunk_cues:
                 scene_cues.append(
                     CaptionCue(
@@ -441,4 +491,40 @@ async def synthesize_scenes(
     full_audio_wav = work_dir / "master_narration.wav"
     _concat_wavs(all_scene_wavs, full_audio_wav, work_dir)
     srt_path = build_srt_from_scenes(scene_results, work_dir / "captions.srt")
-    return scene_results, full_audio_wav, srt_path
+    return scene_results, full_audio_wav, srt_path, used_edge, switched_piper
+
+
+async def synthesize_scenes(
+    scenes: list[SceneSpec],
+    work_dir: Path,
+    voice: str | None = None,
+    rate: str | None = None,
+    words_per_cue: int = 6,
+) -> tuple[list[SceneAudioResult], Path, Path]:
+    """Synthesize all scenes with consistent single-voice guarantee, prosody modulation & mastering."""
+    work_dir.mkdir(parents=True, exist_ok=True)
+    voice_id = voice or get_env("TTS_VOICE", "en-IN-PrabhatNeural")
+    rate_str = rate or get_env("TTS_RATE", "+4%")
+    custom_rate = rate is not None
+
+    scene_results, full_wav, srt_path, used_edge, switched_piper = await _synthesize_all_scenes(
+        scenes=scenes,
+        work_dir=work_dir,
+        voice_id=voice_id,
+        default_rate=rate_str,
+        words_per_cue=words_per_cue,
+        force_piper=False,
+        custom_rate=custom_rate,
+    )
+    if used_edge and switched_piper:
+        logger.warning("edge-tts interrupted mid-video; re-rendering full video cleanly with one consistent Piper male voice.")
+        scene_results, full_wav, srt_path, _, _ = await _synthesize_all_scenes(
+            scenes=scenes,
+            work_dir=work_dir,
+            voice_id=voice_id,
+            default_rate=rate_str,
+            words_per_cue=words_per_cue,
+            force_piper=True,
+            custom_rate=custom_rate,
+        )
+    return scene_results, full_wav, srt_path

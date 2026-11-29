@@ -42,7 +42,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: assets/piper
-          key: piper-en-us-lessac-medium-v1
+          key: piper-en-gb-alan-medium-v2
 
       - name: Render & Upload Approved Queue (Live + Evergreen + Sunday Radar)
         env:

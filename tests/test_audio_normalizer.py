@@ -1,7 +1,7 @@
 """Tests for Indian-English TTS normalizer and sentence-safe chunker."""
 
 from src.audio.text_normalizer import chunk_sentences, normalize_for_tts
-from src.audio.tts_engine import _build_proportional_cues, _group_words_to_cues, _try_piper_fallback
+from src.audio.tts_engine import _build_proportional_cues, _group_words_to_cues, _scene_prosody, _try_piper_fallback
 
 
 def test_normalize_indian_currency_and_degrees():
@@ -58,3 +58,17 @@ def test_try_piper_fallback_uses_synthesize_wav_and_produces_valid_wav(tmp_path,
     ok = _try_piper_fallback("ISRO Scientist CS recruitment closes soon.", out_wav)
     assert ok is True
     assert out_wav.exists() and out_wav.stat().st_size > 1000
+
+
+def test_phonetics_lakh_currency_and_scene_prosody():
+    norm = normalize_for_tts("CSGovTechRadar covers C-DAC & C-DOT paying ₹1,77,500 for JRF!")
+    assert "CS GovTech Radar" in norm
+    assert "See Dak" in norm
+    assert "See Dot" in norm
+    assert "1 lakh 77500 rupees" in norm
+    assert "J R F" in norm
+
+    hook_p = _scene_prosody("HOOK")
+    warn_p = _scene_prosody("WARNING_VERDICT")
+    assert hook_p[0] != warn_p[0]  # Distinct rate & pitch emotion curves
+    assert hook_p[2] < warn_p[2]   # Hook speaks crisper than cautionary verdict

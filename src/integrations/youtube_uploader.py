@@ -72,6 +72,46 @@ def post_top_comment(yt: Any, video_id: str, comment_text: str) -> bool:
         return False
 
 
+def ensure_and_add_to_playlist(yt: Any, video_id: str, playlist_title: str) -> bool:
+    """Create playlist if needed and append uploaded video for binge-session growth."""
+    if not playlist_title or not video_id:
+        return False
+    try:
+        resp = yt.playlists().list(part="snippet", mine=True, maxResults=50).execute()
+        target_id: Optional[str] = None
+        for item in resp.get("items", []):
+            if item.get("snippet", {}).get("title", "").strip().lower() == playlist_title.strip().lower():
+                target_id = item["id"]
+                break
+
+        if not target_id:
+            created = yt.playlists().insert(
+                part="snippet,status",
+                body={
+                    "snippet": {
+                        "title": playlist_title[:140],
+                        "description": f"Verified Indian CS & IT Govt Jobs curated by CS GovTech Radar: {playlist_title}",
+                    },
+                    "status": {"privacyStatus": "public"},
+                },
+            ).execute()
+            target_id = created["id"]
+
+        yt.playlistItems().insert(
+            part="snippet",
+            body={
+                "snippet": {
+                    "playlistId": target_id,
+                    "resourceId": {"kind": "youtube#video", "videoId": video_id},
+                }
+            },
+        ).execute()
+        return True
+    except Exception as exc:
+        logger.warning("Playlist routing skipped for %s -> %s: %s", video_id, playlist_title, exc)
+        return False
+
+
 def upload_video(
     video_path: Path,
     title: str,
@@ -82,6 +122,7 @@ def upload_video(
     comment_text: Optional[str] = None,
     privacy_status: Optional[str] = None,
     category_id: str = "27",  # 27 = Education
+    playlist_title: Optional[str] = None,
 ) -> tuple[str, str]:
     """Upload MP4, attach thumbnail + native SRT CC + auto-comment, and return (url, actual_privacy)."""
     yt = get_youtube_service()
@@ -128,6 +169,9 @@ def upload_video(
 
     if comment_text and actual_privacy in ("public", "unlisted"):
         post_top_comment(yt, video_id, comment_text)
+
+    if playlist_title and actual_privacy in ("public", "unlisted"):
+        ensure_and_add_to_playlist(yt, video_id, playlist_title)
 
     return f"https://youtu.be/{video_id}", actual_privacy
 

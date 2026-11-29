@@ -1,0 +1,30 @@
+[
+  {
+    "source_id": "CAREERPOWER",
+    "source_name": "CareerPower (Govt Jobs Blog)",
+    "kind": "html",
+    "url": "https://www.careerpower.in/blog/jobs",
+    "max_leads": 8
+  },
+  {
+    "source_id": "FREEJOBALERT_RSS",
+    "source_name": "FreeJobAlert RSS",
+    "kind": "rss",
+    "url": "https://www.freejobalert.com/feed/",
+    "max_leads": 10
+  },
+  {
+    "source_id": "INDGOVTJOBS_ATOM",
+    "source_name": "IndGovtJobs Atom Feed",
+    "kind": "rss",
+    "url": "https://www.indgovtjobs.in/feeds/posts/default",
+    "max_leads": 10
+  },
+  {
+    "source_id": "NCS_INDIA",
+    "source_name": "National Career Service (NCS)",
+    "kind": "html",
+    "url": "https://www.ncs.gov.in/",
+    "max_leads": 6
+  }
+]

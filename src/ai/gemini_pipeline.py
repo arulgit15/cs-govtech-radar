@@ -14,6 +14,7 @@ from google.genai import types
 
 from src.config import get_env
 from src.models import DegreeMatrix, SceneSpec, ThumbnailConceptItem, VerifiedJob, VideoPackage
+from src.radar.date_parser import today_ist
 
 logger = logging.getLogger(__name__)
 
@@ -84,8 +85,10 @@ def extract_verified_job(
         logger.warning("GEMINI_API_KEY missing; skipping AI extraction.")
         return None
 
+    today_str = today_ist().isoformat()
     prompt = f"""
 You are a strict Indian Government & PSU Computer Science Career Analyst.
+Today's IST Date: {today_str}
 The document below may be a pure CS/IT notice OR a MIXED multi-department notice (e.g., Agriculture, MBA, Civil, Mechanical + IT Officer / Computer Science Assistant Professor).
 
 HARD RULES:
@@ -93,8 +96,9 @@ HARD RULES:
    Completely IGNORE non-CS vacancies (Agriculture, Finance, HR, Civil, Mechanical, etc.) when counting `vacancy_count` or filling `job_title`.
 2. If the document has ZERO CS/IT/CS-Teaching/CS-Research roles (note: basic MS Office typing for a general clerk is NOT a CS technical role), set `has_cs_it_post=false` and `role_track="Non_CS"`.
 3. Never invent vacancy counts, salaries, dates, or links. Write "Not Disclosed" if missing.
-4. Never guess degree eligibility. Only mark "Yes" if explicitly stated; capture verbatim `"or equivalent"` text in `degree_matrix.equivalence_quote`.
-5. Clearly separate Permanent vs Probation-Perm vs Contract vs Project vs Deputation vs Apprenticeship.
+4. DATE FORMAT MANDATE: Format `notification_date` and `deadline` strictly as ISO `YYYY-MM-DD` whenever a calendar date or explicit day-window ("30 days from publication date") is present. Only use "Rolling" or "Not Disclosed" if genuinely absent.
+5. Never guess degree eligibility. Only mark "Yes" if explicitly stated; capture verbatim `"or equivalent"` text in `degree_matrix.equivalence_quote`.
+6. Clearly separate Permanent vs Probation-Perm vs Contract vs Project vs Deputation vs Apprenticeship.
 
 Organization: {org_name}
 Category: {org_category}
@@ -328,15 +332,18 @@ You are the lead scriptwriter and SEO strategist for "CS GovTech Radar" (@CSGovT
 Produce a complete VideoPackage JSON from ONLY this verified job object (never invent facts, seats, or dates):
 {job.model_dump_json(indent=2)}
 
-SCRIPT, ENGAGEMENT & COMPLIANCE RULES:
-1. Hook in first 8 seconds: organization + post + Permanent/Contractual + key degree/No-GATE hook. No generic intro.
-2. Conversational Indian English sentences optimized for TTS narration (no markdown symbols, no emojis, no raw URLs in `narration`).
+SCRIPT, TTS SPEECH, ENGAGEMENT & SEO RULES:
+1. Hook in first 5-8 seconds: start mid-action with organization + post + Permanent/Contractual + key degree/No-GATE hook. Zero slow channel intros.
+2. WRITE FOR THE EAR (Natural Spoken TTS): Use crisp 8-15 word sentences, natural commas, question marks, and exclamation pauses. Always write "CS GovTech Radar" with spaces (never "CSGovTechRadar"). Never put markdown symbols, emojis, or raw URLs inside `narration`.
 3. Produce 6-8 `long_scenes` covering all 17 points: Overview, Vacancies, Exact Degree Matrix, Fresher/Experience/Age, Official Salary + labeled realistic estimate, Selection & Syllabus, Dates & Fee, Rejection Traps, and Who Should Apply / Skip Verdict.
 4. NATURAL ENGAGEMENT CTAs:
-   - Right after the Degree Matrix scene, include a short natural prompt: ask viewers to Like if their degree qualifies and Comment their degree (BTech/MCA/BCA/BSc) so you prioritize matching alerts.
-   - In the final scene, include a crisp Subscribe CTA for the Sunday Weekly CS Recruitment Radar.
-5. Produce 2-3 punchy `short_scenes` for a 40-second YouTube Short ending with a Subscribe + Comment degree CTA.
-6. Generate 10 curiosity-without-clickbait `seo_titles` (<75 chars), `recommended_title`, `description` with official links, `chapters`, 3-5 `hashtags`, `pinned_comment` (with official links + engaging degree question), `community_post`, and 3 `thumbnail_concepts` using 3 different archetypes from: DEGREE_MATRIX, HERO_STAMP, SPLIT_COMPARISON, CLAUSE_ZOOM, SECTOR_SCENE.
+   - Right after the Degree Matrix scene, ask viewers to Like if their degree qualifies and Comment their degree (1=BTech, 2=MCA, 3=BCA/BSc).
+   - In the final scene, end with a warm Subscribe CTA for the Sunday Weekly CS Recruitment Radar.
+5. SHORTS RETENTION (3-4 punchy `short_scenes`, total 28-40s): Scene 1 MUST open with a 2-second pattern-interrupt stat/eligibility hook ("No GATE needed..." or "Last Date closing..."), Scene 2-3 deliver Eligibility/Pay/Last Date fast, final card points viewers to the Full Breakdown link in description.
+6. SEARCH-FIRST SEO:
+   - Generate `recommended_title` and 10 `seo_titles` under 65 characters each with the exact searched keyword FIRST (e.g. "ISRO Scientist CS 2026 | ..."). NEVER start titles with "CS GovTech Radar:".
+   - In `description` and `pinned_comment`, put every URL on its OWN separate line with newline breaks so adjacent words never stick to URLs.
+   - Provide `chapters`, 4-5 `hashtags`, `community_post`, and 3 `thumbnail_concepts` using 3 different archetypes from: DEGREE_MATRIX, HERO_STAMP, SPLIT_COMPARISON, CLAUSE_ZOOM, SECTOR_SCENE.
 """
     try:
         raw_json = _generate_with_retry(client, prompt, VideoPackage, temperature=0.35)
@@ -452,11 +459,12 @@ Summarize ONLY these verified active CS/IT notifications (do NOT add or invent a
 {json.dumps(compact, indent=2)}
 
 RULES:
-1. Cold hook in first 8 seconds summarizing total active drives & highlighted degrees.
-2. One crisp `long_scene` per active job (plus Opening Summary scene & Ending Degree Triage + Subscribe CTA scene).
+1. Cold hook in first 5 seconds summarizing total live CS/IT drives & highlighted degrees.
+2. One crisp `long_scene` per live job (plus Opening Summary scene & Ending Degree Triage + Subscribe CTA scene). Write conversational 8-15 word TTS sentences; always write "CS GovTech Radar" with spaces.
 3. Clearly state Permanent vs Contract and exact Last Date for each.
-4. Also produce 2-3 punchy `short_scenes` highlighting the top 3 closing deadlines + Subscribe CTA.
-5. Put all official URLs cleanly inside `description` and `pinned_comment` (never inside `narration`).
+4. Also produce 3-4 punchy `short_scenes` (28-40s total) highlighting the top closing deadlines + Subscribe & Watch Full Video CTA.
+5. Make `recommended_title` and `seo_titles` <= 65 chars starting with searchable keywords (e.g. "6 Live CS/IT Govt Jobs Open Now | ..."), NEVER starting with "CS GovTech Radar:".
+6. Put all official URLs each on their OWN separate newline inside `description` and `pinned_comment` (never inside `narration` and never glued to adjacent words).
 """
     raw_json = _generate_with_retry(client, prompt, VideoPackage, temperature=0.3)
     pkg = VideoPackage.model_validate_json(raw_json)

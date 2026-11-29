@@ -13,6 +13,8 @@ BLOCKED_AGGREGATORS = (
     "freshersnow",
     "testbook",
     "adda247",
+    "careerpower",
+    "indgovtjobs",
     "jagranjosh",
     "shiksha",
     "linkedin.com",

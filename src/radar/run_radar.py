@@ -11,9 +11,11 @@ import re
 from src.ai.gemini_pipeline import extract_verified_job
 from src.config import OUTPUT_DIR, get_env, load_org_master
 from src.integrations.sheets_client import SheetsClient
+from src.radar.date_parser import is_job_live, normalize_iso_date, resolve_deadline
 from src.radar.pdf_extractor import CS_PAGE_PATTERN, download_pdf, extract_pdf_text, sha256_bytes
 from src.radar.scorer import score_opportunity
 from src.radar.scraper import fetch_portal_notices, resolve_html_notice
+from src.radar.third_party_discovery import fetch_verified_third_party_notices
 from src.radar.verifier import compute_source_confidence
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -33,8 +35,10 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12) -> list[dict]:
     sheets = SheetsClient.from_env_optional()
 
     existing_hashes: set[str] = set()
+    existing_sigs: set[tuple[str, str]] = set()
     if sheets:
         existing_hashes = sheets.get_existing_pdf_hashes()
+        existing_sigs = sheets.get_existing_job_signatures()
 
     auto_min = int(get_env("AUTO_APPROVE_MIN_SCORE", "85") or "0")
     saved_jobs: list[dict] = []
@@ -44,7 +48,9 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12) -> list[dict]:
         async with sem:
             return org, await fetch_portal_notices(org)
 
-    results = await asyncio.gather(*(scan_one(o) for o in orgs))
+    results = list(await asyncio.gather(*(scan_one(o) for o in orgs)))
+    third_party_leads = await fetch_verified_third_party_notices()
+    results.extend(third_party_leads)
 
     for org, (_, notices) in results:
         if not notices or len(saved_jobs) >= max_new_jobs:
@@ -117,6 +123,26 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12) -> list[dict]:
                 existing_hashes.add(content_hash)
                 continue
 
+            # Normalize dates into ISO YYYY-MM-DD and reject expired/stale notices BEFORE logging
+            job.notification_date = normalize_iso_date(job.notification_date)
+            job.deadline = normalize_iso_date(job.deadline, job.notification_date)
+            live, live_reason = is_job_live(
+                job.deadline,
+                notification_date_str=job.notification_date,
+                job_title=job.job_title,
+                job_id=job.job_id,
+            )
+            if not live:
+                logger.info("Rejected expired/stale notice from %s (%s): %s", org["org_id"], job.job_id, live_reason)
+                existing_hashes.add(content_hash)
+                continue
+
+            sig = SheetsClient.normalize_job_signature(job.organization, job.job_title)
+            if sig in existing_sigs:
+                logger.info("Skipped duplicate active job signature: %s - %s", job.organization, job.job_title)
+                existing_hashes.add(content_hash)
+                continue
+
             job.source_confidence_score = compute_source_confidence(
                 official_url=job.official_url,
                 pdf_url=job.notification_pdf or notice.target_url,
@@ -132,12 +158,14 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12) -> list[dict]:
             job.last_verified_date = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
             existing_hashes.add(content_hash)
+            existing_sigs.add(sig)
             record = job.model_dump()
             saved_jobs.append(record)
 
             if sheets:
                 approval_override = None
-                if auto_min > 0 and job.source_confidence_score >= 90:
+                explicit_future_dl = resolve_deadline(job.deadline, job.notification_date) is not None
+                if explicit_future_dl and auto_min > 0 and job.source_confidence_score >= 90:
                     if opp_score >= auto_min and priority in ("Immediate", "High"):
                         approval_override = "APPROVED_LONG"
                     elif opp_score >= 70 and priority in ("Standard", "Short_Only"):

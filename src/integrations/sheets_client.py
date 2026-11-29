@@ -6,6 +6,7 @@ from datetime import date, datetime, timezone
 import json
 import logging
 from pathlib import Path
+import re
 from typing import Any, Optional
 
 import gspread
@@ -14,6 +15,7 @@ from google.oauth2.service_account import Credentials as ServiceAccountCredentia
 from src.config import CONFIG_DIR, get_env, load_org_master
 from src.integrations.google_oauth import get_google_oauth_credentials
 from src.models import DegreeMatrix, VerifiedJob
+from src.radar.date_parser import is_job_live, parse_indian_date, resolve_deadline, today_ist
 
 logger = logging.getLogger(__name__)
 
@@ -185,6 +187,24 @@ class SheetsClient:
         vals = ws.col_values(col_idx)[1:]
         return {v.strip() for v in vals if v.strip()}
 
+    @staticmethod
+    def normalize_job_signature(org: str, title: str) -> tuple[str, str]:
+        """Return canonical (org, title) key to prevent duplicate listings across portals."""
+        org_k = re.sub(r"[^a-z0-9]+", "", (org or "").split("(")[0].lower())
+        title_k = re.sub(r"[^a-z0-9]+", "", (title or "").lower())[:48]
+        return org_k, title_k
+
+    def get_existing_job_signatures(self) -> set[tuple[str, str]]:
+        """Return canonical signatures for currently Active jobs in Jobs_Master."""
+        ws = self._ensure_tab("Jobs_Master", JOBS_HEADERS)
+        records = ws.get_all_records()
+        sigs: set[tuple[str, str]] = set()
+        for rec in records:
+            if str(rec.get("Update_Status", "")) != "Active":
+                continue
+            sigs.add(self.normalize_job_signature(str(rec.get("Organization", "")), str(rec.get("Job_Title", ""))))
+        return sigs
+
     def append_job(self, job: VerifiedJob, approval_override: Optional[str] = None) -> None:
         ws = self._ensure_tab("Jobs_Master", JOBS_HEADERS)
         if approval_override:
@@ -230,14 +250,17 @@ class SheetsClient:
         ws.append_row(row, value_input_option="USER_ENTERED")
 
     def get_approved_jobs(self) -> list[tuple[int, VerifiedJob, str]]:
-        """Return (row_number, VerifiedJob, approval_status) for APPROVED_LONG or APPROVED_SHORT."""
+        """Return (row_number, VerifiedJob, approval_status) for live APPROVED_LONG or APPROVED_SHORT."""
         ws = self._ensure_tab("Jobs_Master", JOBS_HEADERS)
         records = ws.get_all_records()
+        today = today_ist()
+        status_col = JOBS_HEADERS.index("Update_Status") + 1
         out: list[tuple[int, VerifiedJob, str]] = []
         for idx, rec in enumerate(records, start=2):
             status = str(rec.get("Approval_Status", "")).strip().upper()
             upload = str(rec.get("Upload_Status", "")).strip()
-            if status in ("APPROVED_LONG", "APPROVED_SHORT") and upload in ("", "Not_Uploaded"):
+            update_st = str(rec.get("Update_Status", "")).strip()
+            if status in ("APPROVED_LONG", "APPROVED_SHORT") and upload in ("", "Not_Uploaded") and update_st != "Closed":
                 raw_json = str(rec.get("Raw_JSON", "")).strip()
                 if raw_json:
                     job = VerifiedJob.model_validate_json(raw_json)
@@ -250,19 +273,33 @@ class SheetsClient:
                         recruitment_type=str(rec.get("Recruitment_Type", "Unknown")) or "Unknown",  # type: ignore[arg-type]
                         official_url=str(rec.get("Official_URL", "")),
                         notification_pdf=str(rec.get("Notification_PDF", "")),
+                        notification_date=str(rec.get("Notification_Date", "")),
                         deadline=str(rec.get("Deadline", "")),
                         salary=str(rec.get("Salary", "Not Disclosed")),
                         vacancy_count=str(rec.get("Vacancy_Count", "Not Disclosed")),
                         degree_matrix=DegreeMatrix(),
                     )
+                live, reason = is_job_live(
+                    job.deadline,
+                    notification_date_str=job.notification_date,
+                    job_title=job.job_title,
+                    job_id=job.job_id,
+                    today=today,
+                )
+                if not live:
+                    logger.info("Skipping & closing expired approved row %d (%s): %s", idx, job.job_id, reason)
+                    ws.update_cell(idx, status_col, "Closed")
+                    continue
                 out.append((idx, job, status))
         return out
 
     def get_active_roundup_jobs(self) -> list[dict[str, Any]]:
-        """Return active verified jobs eligible for Sunday Weekly CS Recruitment Radar."""
+        """Return strictly live verified jobs eligible for Sunday Weekly CS Recruitment Radar."""
         ws = self._ensure_tab("Jobs_Master", JOBS_HEADERS)
         records = ws.get_all_records()
+        today = today_ist()
         active: list[dict[str, Any]] = []
+        seen_sigs: set[tuple[str, str]] = set()
         for rec in records:
             if str(rec.get("Update_Status", "")) != "Active":
                 continue
@@ -270,8 +307,28 @@ class SheetsClient:
                 conf = int(rec.get("Source_Confidence_Score", 0) or 0)
             except ValueError:
                 conf = 0
-            if conf >= 75:
-                active.append(rec)
+            if conf < 75:
+                continue
+
+            dl = str(rec.get("Deadline", ""))
+            notif = str(rec.get("Notification_Date", ""))
+            title = str(rec.get("Job_Title", ""))
+            jid = str(rec.get("Job_ID", ""))
+            live, _ = is_job_live(dl, notif, title, jid, today=today, max_undated_age_days=21)
+            if not live:
+                continue
+
+            # Roundup requires either an explicit upcoming deadline (>= today) or a recent notice within 21 days
+            resolved_dl = resolve_deadline(dl, notif)
+            notif_dt = parse_indian_date(notif)
+            if not resolved_dl and (not notif_dt or (today - notif_dt).days > 21):
+                continue
+
+            sig = self.normalize_job_signature(str(rec.get("Organization", "")), title)
+            if sig in seen_sigs:
+                continue
+            seen_sigs.add(sig)
+            active.append(rec)
         return active
 
     def has_job_id(self, job_id: str) -> bool:
@@ -324,23 +381,31 @@ class SheetsClient:
     def close_expired_jobs(self) -> int:
         ws = self._ensure_tab("Jobs_Master", JOBS_HEADERS)
         records = ws.get_all_records()
-        today = date.today()
+        today = today_ist()
         closed_count = 0
         status_col = JOBS_HEADERS.index("Update_Status") + 1
+        seen_sigs: dict[tuple[str, str], int] = {}
 
         for idx, rec in enumerate(records, start=2):
             if str(rec.get("Update_Status", "")) != "Active":
                 continue
-            dl = str(rec.get("Deadline", "")).strip()[:10]
-            if not dl:
+            jid = str(rec.get("Job_ID", ""))
+            if jid.startswith("WEEKLY-"):
                 continue
-            try:
-                dt = datetime.strptime(dl, "%Y-%m-%d").date()
-            except ValueError:
-                continue
-            if dt < today:
+            title = str(rec.get("Job_Title", ""))
+            org = str(rec.get("Organization", ""))
+            dl = str(rec.get("Deadline", ""))
+            notif = str(rec.get("Notification_Date", ""))
+
+            live, reason = is_job_live(dl, notif, title, jid, today=today)
+            sig = self.normalize_job_signature(org, title)
+            is_dup = sig in seen_sigs
+            if not live or is_dup:
+                logger.info("Closing Jobs_Master row %d (%s): %s", idx, jid, "duplicate active listing" if is_dup else reason)
                 ws.update_cell(idx, status_col, "Closed")
                 closed_count += 1
+            else:
+                seen_sigs[sig] = idx
         return closed_count
 
     def append_analytics_rows(self, stats: list[dict[str, Any]]) -> None:

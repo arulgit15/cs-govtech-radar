@@ -2,26 +2,29 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 import re
 from typing import Tuple
 
 from src.config import load_scoring_config
 from src.models import VerifiedJob
+from src.radar.date_parser import is_job_live, resolve_deadline, today_ist
 
 
-def parse_days_remaining(deadline_str: str, today: date | None = None) -> int:
-    """Parse ISO or DD-MM-YYYY date strings and return days remaining."""
-    if not deadline_str:
-        return 7
-    ref = today or date.today()
-    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%d.%m.%Y"):
-        try:
-            dt = datetime.strptime(deadline_str.strip()[:10], fmt).date()
-            return (dt - ref).days
-        except ValueError:
-            continue
-    return 7
+def parse_days_remaining(
+    deadline_str: str,
+    today: date | None = None,
+    notification_date: str = "",
+) -> int:
+    """Parse ISO/Indian/relative date strings and return exact days remaining (0 if undated, -1 if stale)."""
+    ref = today or today_ist()
+    live, _ = is_job_live(deadline_str, notification_date_str=notification_date, today=ref)
+    if not live:
+        return -1
+    resolved = resolve_deadline(deadline_str, notification_date)
+    if resolved:
+        return (resolved - ref).days
+    return 0
 
 
 def _extract_first_int(text: str) -> int:
@@ -151,7 +154,14 @@ def score_opportunity(job: VerifiedJob, today: date | None = None) -> Tuple[floa
     w = cfg["weights"]
     th = cfg["thresholds"]
 
-    days_left = parse_days_remaining(job.deadline, today=today)
+    live, _ = is_job_live(
+        job.deadline,
+        notification_date_str=job.notification_date,
+        job_title=job.job_title,
+        job_id=job.job_id,
+        today=today,
+    )
+    days_left = parse_days_remaining(job.deadline, today=today, notification_date=job.notification_date) if live else -1
     urgency = 10.0 if days_left >= 14 else (7.0 if days_left >= 7 else (4.0 if days_left >= 3 else 0.0))
 
     cs_sub = _score_cs_relevance(job)
