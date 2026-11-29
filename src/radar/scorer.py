@@ -1,4 +1,4 @@
-"""Customizable 0-100 Opportunity Score engine for CS/IT recruitments."""
+"""Customizable 0-100 Opportunity Score engine across IT, Teaching, Research, Data & Hybrid CS."""
 
 from __future__ import annotations
 
@@ -67,28 +67,57 @@ def _score_degree_inclusiveness(job: VerifiedJob) -> float:
 
 
 def _score_cs_relevance(job: VerifiedJob) -> float:
+    if not job.has_cs_it_post or job.role_track == "Non_CS":
+        return 0.0
+
     title = f"{job.job_title} {job.degree_matrix.equivalence_quote}".lower()
-    if any(k in title for k in ("computer", "cse", "software", "it officer", "programmer", "cyber", "scientist-b", "system analyst")):
+    if job.role_track in ("IT_Software", "Data_AI_Cyber") or any(
+        k in title
+        for k in (
+            "computer",
+            "cse",
+            "software",
+            "it officer",
+            "programmer",
+            "cyber",
+            "scientist-b",
+            "system analyst",
+            "data scientist",
+            "data analyst",
+            "ai",
+            "cloud",
+        )
+    ):
         return 10.0
-    if any(k in title for k in ("technical assistant", "data", "network", "erp", "electronics")):
-        return 7.0
-    return 4.0
+    if job.role_track == "Teaching_Faculty" or any(
+        k in title for k in ("assistant professor", "associate professor", "professor", "lecturer", "pgt", "tgt", "copa")
+    ):
+        return 9.5
+    if job.role_track == "Research_JRF" or any(
+        k in title for k in ("jrf", "srf", "project associate", "research engineer", "fellow")
+    ):
+        return 9.0
+    if job.role_track == "Hybrid_CS" or any(
+        k in title for k in ("technical assistant", "scientific assistant", "network", "erp", "gis", "scada")
+    ):
+        return 8.0
+    return 6.0
 
 
 def _score_org_reputation(job: VerifiedJob) -> float:
     org = job.organization.lower()
-    if any(k in org for k in ("isro", "drdo", "nic", "barc", "rbi", "sebi", "ongc", "iocl", "ntpc", "pgcil", "iit", "cert-in")):
+    if any(k in org for k in ("isro", "drdo", "nic", "barc", "rbi", "sebi", "ongc", "iocl", "ntpc", "pgcil", "iit", "cert-in", "cu-chayan")):
         return 10.0
-    if any(k in org for k in ("ibps", "sbi", "nit", "csir", "cdac", "cris", "railtel", "bel", "bis", "upsc")):
+    if any(k in org for k in ("ibps", "sbi", "nit", "csir", "cdac", "cris", "railtel", "bel", "bis", "upsc", "kvs", "nvs", "hpsc")):
         return 7.5
-    return 5.0
+    return 5.5
 
 
 def _score_permanent(job: VerifiedJob) -> float:
     mapping = {
         "Permanent": 10.0,
         "Probation-Perm": 8.0,
-        "Project": 4.0,
+        "Project": 4.5,
         "Contract": 3.0,
         "Apprenticeship": 3.0,
         "Deputation": 2.0,
@@ -99,9 +128,9 @@ def _score_permanent(job: VerifiedJob) -> float:
 
 def _score_salary(salary: str) -> float:
     s = salary.lower()
-    if any(k in s for k in ("level-10", "level 10", "56,100", "56100", "e2", "e-2", "grade a", "grade b")):
+    if any(k in s for k in ("level-10", "level 10", "level 11", "level 12", "56,100", "56100", "57,700", "e2", "e-2", "grade a", "grade b")):
         return 10.0
-    if any(k in s for k in ("level-7", "level 7", "level-6", "level 6", "35,400", "44,900")):
+    if any(k in s for k in ("level-7", "level 7", "level-8", "level 8", "level-6", "level 6", "35,400", "44,900", "47,600")):
         return 7.5
     amt = _extract_first_int(salary)
     if amt >= 75000:
@@ -115,6 +144,9 @@ def _score_salary(salary: str) -> float:
 
 def score_opportunity(job: VerifiedJob, today: date | None = None) -> Tuple[float, int, str]:
     """Return (cs_relevance_points, opportunity_score_0_100, video_priority)."""
+    if not job.has_cs_it_post or job.role_track == "Non_CS":
+        return 0.0, 0, "Skip_Non_CS"
+
     cfg = load_scoring_config()
     w = cfg["weights"]
     th = cfg["thresholds"]
@@ -134,7 +166,7 @@ def score_opportunity(job: VerifiedJob, today: date | None = None) -> Tuple[floa
         "deadline_urgency": urgency,
         "audience_demand": 9.0 if (not job.gate_required and job.fresher_eligible) else 6.5,
         "search_potential": 9.0 if _score_org_reputation(job) >= 7.5 else 6.0,
-        "low_competition": 9.0 if "university" in job.org_category.lower() or "iit" in job.org_category.lower() else 6.0,
+        "low_competition": 9.0 if any(t in job.org_category.lower() for t in ("university", "iit", "teaching", "judiciary")) else 6.0,
         "uniqueness": 8.5 if job.degree_matrix.bca == "Yes" or not job.gate_required else 5.5,
     }
 

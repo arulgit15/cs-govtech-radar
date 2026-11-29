@@ -14,6 +14,7 @@ from google.genai import types
 from playwright.async_api import async_playwright
 from pydantic import BaseModel, Field
 
+from src.ai.gemini_pipeline import _generate_with_retry
 from src.config import get_env
 from src.models import VerifiedJob
 from src.thumbnails.logo_fetcher import fetch_org_logo_data_uri
@@ -192,16 +193,8 @@ RULES:
 - Never fake Permanent if Type is Contract/Project.
 - Choose rich high-contrast dark background hexes (#0B1120, #090D24, #0A1412, #160B0E) + vivid accent hexes (#10B981, #F59E0B, #38BDF8, #EF4444).
 """
-        resp = client.models.generate_content(
-            model=get_env("GEMINI_MODEL", "gemini-2.5-flash"),
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=ThumbnailBatch,
-                temperature=0.6,
-            ),
-        )
-        batch = ThumbnailBatch.model_validate_json(resp.text)
+        raw_json = _generate_with_retry(client, prompt, ThumbnailBatch, temperature=0.6)
+        batch = ThumbnailBatch.model_validate_json(raw_json)
         if len({v.archetype for v in batch.variants}) == 3:
             return batch.variants
     except Exception as exc:

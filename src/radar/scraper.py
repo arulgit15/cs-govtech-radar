@@ -1,10 +1,11 @@
-"""Async official career portal crawler & notice link extractor."""
+"""Async 2-hop official career portal crawler (PDF + HTML job announcements)."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
 import logging
+from typing import Optional
 from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
@@ -13,6 +14,34 @@ import httpx
 from src.radar.verifier import is_official_domain
 
 logger = logging.getLogger(__name__)
+
+CORE_CS_TERMS = (
+    "computer",
+    "cse",
+    "it ",
+    "it-",
+    "software",
+    "programmer",
+    "scientist",
+    "recruitment",
+    "assistant professor",
+    "associate professor",
+    "professor",
+    "lecturer",
+    "pgt",
+    "tgt",
+    "jrf",
+    "srf",
+    "project associate",
+    "cyber",
+    "data scientist",
+    "data analyst",
+    "network",
+    "technical assistant",
+    "scientific assistant",
+    "system analyst",
+    "developer",
+)
 
 
 @dataclass
@@ -29,7 +58,7 @@ class DiscoveredNotice:
 
 
 async def fetch_portal_notices(org: dict, timeout_sec: float = 20.0) -> tuple[str, list[DiscoveredNotice]]:
-    """Fetch official careers page and extract CS/IT-relevant links and page hash."""
+    """Fetch official careers page and extract CS/IT/Teaching/Research PDF & HTML links."""
     url = org["careers_url"]
     keywords = [k.lower() for k in org.get("keywords", [])]
     headers = {"User-Agent": "CSGovTechRadarBot/1.0 (+https://youtube.com/@CSGovTechRadar)"}
@@ -61,10 +90,10 @@ async def fetch_portal_notices(org: dict, timeout_sec: float = 20.0) -> tuple[st
         combined = f"{text} {href}".lower()
         is_pdf = full_url.lower().endswith(".pdf") or ".pdf?" in full_url.lower()
         matches_kw = any(kw in combined for kw in keywords) or any(
-            core in combined for core in ("computer", "cse", "it ", "software", "programmer", "scientist", "recruitment")
+            core in combined for core in CORE_CS_TERMS
         )
 
-        if matches_kw or (is_pdf and any(t in combined for t in ("advt", "recruit", "vacanc", "notif"))):
+        if matches_kw or (is_pdf and any(t in combined for t in ("advt", "recruit", "vacanc", "notif", "career"))):
             seen_urls.add(full_url)
             discovered.append(
                 DiscoveredNotice(
@@ -78,4 +107,45 @@ async def fetch_portal_notices(org: dict, timeout_sec: float = 20.0) -> tuple[st
                 )
             )
 
-    return page_hash, discovered[:10]
+    # Prioritize PDFs first, then HTML detail pages
+    discovered.sort(key=lambda n: (0 if n.is_pdf else 1))
+    return page_hash, discovered[:12]
+
+
+async def resolve_html_notice(
+    notice: DiscoveredNotice, timeout_sec: float = 20.0
+) -> tuple[Optional[str], str, str]:
+    """Hop into an HTML job page: return (linked_pdf_url, clean_html_text, html_sha256)."""
+    headers = {"User-Agent": "CSGovTechRadarBot/1.0 (+https://youtube.com/@CSGovTechRadar)"}
+    try:
+        async with httpx.AsyncClient(follow_redirects=True, timeout=timeout_sec) as client:
+            resp = await client.get(notice.target_url, headers=headers)
+            resp.raise_for_status()
+            raw_html = resp.text
+    except Exception as exc:
+        logger.debug("Hop-2 HTML fetch failed (%s): %s", notice.target_url, exc)
+        return None, "", ""
+
+    soup = BeautifulSoup(raw_html, "lxml")
+
+    # 1. Check if this detail page links to the Master PDF notification
+    for anchor in soup.find_all("a", href=True):
+        href = anchor["href"].strip()
+        full_url = urljoin(notice.target_url, href)
+        if not is_official_domain(full_url):
+            continue
+        if full_url.lower().endswith(".pdf") or ".pdf?" in full_url.lower():
+            label = f"{anchor.get_text(' ', strip=True)} {href}".lower()
+            if any(t in label for t in ("advt", "notif", "detail", "recruit", "download", "vacanc", "pdf")):
+                return full_url, "", ""
+
+    # 2. Otherwise extract main clean text from the HTML job announcement
+    for bad in soup(["script", "style", "nav", "footer", "header"]):
+        bad.decompose()
+    clean_text = "\n".join(
+        line.strip()
+        for line in soup.get_text("\n").splitlines()
+        if len(line.strip()) > 3
+    )
+    digest = hashlib.sha256(clean_text.encode("utf-8", errors="ignore")).hexdigest()
+    return None, clean_text[:28000], digest

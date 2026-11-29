@@ -1,14 +1,16 @@
-"""Tests for official domain verifier, confidence gate, and Opportunity Score."""
+"""Tests for official domain verifier, mixed-PDF slicer, 5-track CS scorer, and Non-CS rejection."""
 
 from datetime import date, timedelta
 
 from src.models import DegreeMatrix, VerifiedJob
+from src.radar.pdf_extractor import slice_mixed_pages
 from src.radar.scorer import score_opportunity
 from src.radar.verifier import compute_source_confidence, is_official_domain
 
 
 def test_official_domain_allowlist_blocks_aggregators():
     assert is_official_domain("https://www.recruitment.nic.in/advt.pdf") is True
+    assert is_official_domain("https://curec.samarth.ac.in/") is True
     assert is_official_domain("https://www.isro.gov.in/Careers.html") is True
     assert is_official_domain("https://www.iitb.ac.in/career") is True
     assert is_official_domain("https://www.sarkariresult.com/nic-job") is False
@@ -33,6 +35,8 @@ def test_opportunity_scorer_prioritizes_permanent_fresher_nic_job():
         organization="National Informatics Centre (NIC)",
         org_category="Core IT & Digital Governance",
         job_title="Scientist-B",
+        has_cs_it_post=True,
+        role_track="IT_Software",
         recruitment_type="Permanent",
         advt_number="NIELIT/NIC/2026/01",
         official_url="https://www.recruitment.nic.in/",
@@ -49,3 +53,55 @@ def test_opportunity_scorer_prioritizes_permanent_fresher_nic_job():
     assert cs_pts == 15.0
     assert opp >= 85
     assert prio in ("Immediate", "High")
+
+
+def test_teaching_faculty_and_research_cs_tracks_score_high():
+    future_dl = (date.today() + timedelta(days=20)).isoformat()
+    prof = VerifiedJob(
+        job_id="TEST-PROF-1",
+        organization="UGC CU-Chayan (Central Universities Faculty)",
+        org_category="Teaching Recruitment Boards",
+        job_title="Assistant Professor (Computer Science)",
+        has_cs_it_post=True,
+        role_track="Teaching_Faculty",
+        recruitment_type="Permanent",
+        advt_number="CU/2026/09",
+        official_url="https://curec.samarth.ac.in/",
+        vacancy_count="18",
+        degree_matrix=DegreeMatrix(btech_cse="Yes", mca="Yes", msc_cs_it="Yes"),
+        fresher_eligible=True,
+        salary="Pay Level-10 (₹57,700)",
+        deadline=future_dl,
+        source_confidence_score=95,
+    )
+    cs_pts, opp, prio = score_opportunity(prof)
+    assert cs_pts >= 14.0
+    assert opp >= 75
+    assert prio in ("Immediate", "High")
+
+
+def test_non_cs_job_strictly_rejected():
+    job = VerifiedJob(
+        job_id="TEST-AGRI-1",
+        organization="Agriculture Department",
+        org_category="Ministries",
+        job_title="Field Agriculture Officer",
+        has_cs_it_post=False,
+        role_track="Non_CS",
+        official_url="https://agricoop.gov.in/",
+        source_confidence_score=100,
+    )
+    cs_pts, opp, prio = score_opportunity(job)
+    assert cs_pts == 0.0
+    assert opp == 0
+    assert prio == "Skip_Non_CS"
+
+
+def test_mixed_pdf_slicer_extracts_deep_cs_page_out_of_20_pages():
+    pages = [f"--- PAGE {i} ---\nGeneral Agriculture & Finance Officer Rules" for i in range(1, 21)]
+    pages[0] = "--- PAGE 1 ---\nCombined Notification Advt 2026 Last Date 2026-12-30"
+    pages[14] = "--- PAGE 15 ---\nPost 12: IT Officer / Computer Programmer | MCA / B.Tech CSE Eligible"
+    sliced = slice_mixed_pages(pages, max_chars=28000)
+    assert "PAGE 1" in sliced
+    assert "PAGE 15" in sliced
+    assert "PAGE 8" not in sliced

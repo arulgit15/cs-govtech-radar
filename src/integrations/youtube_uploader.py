@@ -1,7 +1,8 @@
-"""YouTube Data API v3 OAuth 2.0 uploader (auto-public + native SRT CC + analytics)."""
+"""YouTube Data API v3 OAuth 2.0 uploader (auto-public + native SRT CC + auto-comment + analytics)."""
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import logging
 from pathlib import Path
 from typing import Any, Optional
@@ -43,7 +44,31 @@ def upload_caption_track(yt: Any, video_id: str, srt_path: Path, language: str =
         ).execute()
         return True
     except Exception as exc:
-        logger.warning("Native SRT caption upload skipped (re-run setup_youtube_oauth if scope missing): %s", exc)
+        logger.warning("Native SRT caption upload skipped: %s", exc)
+        return False
+
+
+def post_top_comment(yt: Any, video_id: str, comment_text: str) -> bool:
+    """Auto-post verified official links & degree question comment (requires youtube.force-ssl)."""
+    if not comment_text or not comment_text.strip():
+        return False
+    try:
+        yt.commentThreads().insert(
+            part="snippet",
+            body={
+                "snippet": {
+                    "videoId": video_id,
+                    "topLevelComment": {
+                        "snippet": {
+                            "textOriginal": comment_text[:9500],
+                        }
+                    },
+                }
+            },
+        ).execute()
+        return True
+    except Exception as exc:
+        logger.warning("Auto-comment post skipped for %s: %s", video_id, exc)
         return False
 
 
@@ -54,10 +79,11 @@ def upload_video(
     tags: list[str],
     thumbnail_path: Optional[Path] = None,
     srt_path: Optional[Path] = None,
+    comment_text: Optional[str] = None,
     privacy_status: Optional[str] = None,
     category_id: str = "27",  # 27 = Education
 ) -> tuple[str, str]:
-    """Upload MP4, attach thumbnail + optional native SRT CC, and return (url, actual_privacy)."""
+    """Upload MP4, attach thumbnail + native SRT CC + auto-comment, and return (url, actual_privacy)."""
     yt = get_youtube_service()
     if not yt:
         raise RuntimeError("YouTube OAuth service unavailable. Run setup_youtube_oauth.py first.")
@@ -99,6 +125,9 @@ def upload_video(
 
     if srt_path:
         upload_caption_track(yt, video_id, srt_path)
+
+    if comment_text and actual_privacy in ("public", "unlisted"):
+        post_top_comment(yt, video_id, comment_text)
 
     return f"https://youtu.be/{video_id}", actual_privacy
 
@@ -155,3 +184,30 @@ def fetch_recent_video_stats(max_results: int = 15) -> list[dict[str, Any]]:
             }
         )
     return stats
+
+
+def count_today_channel_uploads() -> int:
+    """Count uploads made today (IST) directly from channel uploads playlist (stateless safe)."""
+    yt = get_youtube_service()
+    if not yt:
+        return 0
+    try:
+        ch_resp = yt.channels().list(part="contentDetails", mine=True).execute()
+        items = ch_resp.get("items", [])
+        if not items:
+            return 0
+        uploads_pl = items[0]["contentDetails"]["relatedPlaylists"]["uploads"]
+        pl_resp = yt.playlistItems().list(part="snippet", playlistId=uploads_pl, maxResults=15).execute()
+        ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+        count = 0
+        for it in pl_resp.get("items", []):
+            pub = it["snippet"].get("publishedAt", "")
+            if pub:
+                dt_utc = datetime.fromisoformat(pub.replace("Z", "+00:00"))
+                dt_ist = dt_utc.astimezone(timezone(timedelta(hours=5, minutes=30))).date()
+                if dt_ist == ist_now:
+                    count += 1
+        return count
+    except Exception as exc:
+        logger.warning("Could not check today's upload count: %s", exc)
+        return 0

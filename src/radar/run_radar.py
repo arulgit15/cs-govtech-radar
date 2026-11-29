@@ -1,4 +1,4 @@
-"""Main Radar runner: scans official portals, extracts PDFs, scores, and logs to Sheets."""
+"""Main Radar runner: scans all 125+ portals (PDF + 2-hop HTML), strictly filters CS/IT/Teaching/Research, and scores."""
 
 from __future__ import annotations
 
@@ -6,22 +6,21 @@ import asyncio
 from datetime import datetime, timezone
 import json
 import logging
-from pathlib import Path
 
 from src.ai.gemini_pipeline import extract_verified_job
-from src.config import OUTPUT_DIR, load_org_master
+from src.config import OUTPUT_DIR, get_env, load_org_master
 from src.integrations.sheets_client import SheetsClient
 from src.radar.pdf_extractor import download_pdf, extract_pdf_text, sha256_bytes
 from src.radar.scorer import score_opportunity
-from src.radar.scraper import fetch_portal_notices
+from src.radar.scraper import fetch_portal_notices, resolve_html_notice
 from src.radar.verifier import compute_source_confidence
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
 
 
-async def run_radar(max_orgs: int = 25, max_new_jobs: int = 5) -> list[dict]:
-    """Scan official portals and push newly verified CS/IT jobs to Google Sheets."""
+async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12) -> list[dict]:
+    """Scan all seeded official portals (PDF + 2-hop HTML) and log verified CS/IT/Teaching jobs."""
     orgs = load_org_master()[:max_orgs]
     sheets = SheetsClient.from_env_optional()
 
@@ -29,8 +28,9 @@ async def run_radar(max_orgs: int = 25, max_new_jobs: int = 5) -> list[dict]:
     if sheets:
         existing_hashes = sheets.get_existing_pdf_hashes()
 
+    auto_min = int(get_env("AUTO_APPROVE_MIN_SCORE", "85") or "0")
     saved_jobs: list[dict] = []
-    sem = asyncio.Semaphore(5)
+    sem = asyncio.Semaphore(8)
 
     async def scan_one(org: dict):
         async with sem:
@@ -38,23 +38,43 @@ async def run_radar(max_orgs: int = 25, max_new_jobs: int = 5) -> list[dict]:
 
     results = await asyncio.gather(*(scan_one(o) for o in orgs))
 
-    for org, (page_hash, notices) in results:
-        if not notices:
+    for org, (_, notices) in results:
+        if not notices or len(saved_jobs) >= max_new_jobs:
             continue
+
         for notice in notices:
             if len(saved_jobs) >= max_new_jobs:
                 break
-            if not notice.is_pdf:
-                continue
-            pdf_bytes = await download_pdf(notice.target_url)
-            if not pdf_bytes:
-                continue
-            pdf_hash = sha256_bytes(pdf_bytes)
-            if pdf_hash in existing_hashes:
-                continue
 
-            raw_text = extract_pdf_text(pdf_bytes)
-            if len(raw_text) < 200:
+            pdf_url = notice.target_url if notice.is_pdf else ""
+            raw_text = ""
+            content_hash = ""
+
+            if notice.is_pdf:
+                pdf_bytes = await download_pdf(notice.target_url)
+                if not pdf_bytes:
+                    continue
+                content_hash = sha256_bytes(pdf_bytes)
+                if content_hash in existing_hashes:
+                    continue
+                raw_text = extract_pdf_text(pdf_bytes, max_pages=60)
+            else:
+                linked_pdf, html_text, html_hash = await resolve_html_notice(notice)
+                if linked_pdf:
+                    pdf_bytes = await download_pdf(linked_pdf)
+                    if pdf_bytes:
+                        pdf_url = linked_pdf
+                        content_hash = sha256_bytes(pdf_bytes)
+                        if content_hash in existing_hashes:
+                            continue
+                        raw_text = extract_pdf_text(pdf_bytes, max_pages=60)
+                elif html_text:
+                    content_hash = html_hash
+                    if content_hash in existing_hashes:
+                        continue
+                    raw_text = html_text
+
+            if len(raw_text) < 250:
                 continue
 
             job = extract_verified_job(
@@ -62,15 +82,21 @@ async def run_radar(max_orgs: int = 25, max_new_jobs: int = 5) -> list[dict]:
                 org_name=org["org_name"],
                 org_category=org["category"],
                 official_url=notice.official_url,
-                pdf_url=notice.target_url,
-                pdf_sha256=pdf_hash,
+                pdf_url=pdf_url,
+                pdf_sha256=content_hash,
             )
             if not job:
                 continue
 
+            # Strict CS/IT/Teaching/Research filter — hard reject unrelated non-CS jobs
+            if not job.has_cs_it_post or job.role_track == "Non_CS":
+                logger.info("Skipped Non-CS notice from %s: %s", org["org_id"], notice.notice_title[:80])
+                existing_hashes.add(content_hash)
+                continue
+
             job.source_confidence_score = compute_source_confidence(
                 official_url=job.official_url,
-                pdf_url=job.notification_pdf,
+                pdf_url=job.notification_pdf or notice.target_url,
                 advt_number=job.advt_number,
                 apply_url_live=bool(job.apply_portal_url),
                 has_conflict=bool(job.conflicts_or_warnings),
@@ -82,17 +108,23 @@ async def run_radar(max_orgs: int = 25, max_new_jobs: int = 5) -> list[dict]:
             job.video_priority = priority
             job.last_verified_date = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
-            existing_hashes.add(pdf_hash)
+            existing_hashes.add(content_hash)
             record = job.model_dump()
             saved_jobs.append(record)
 
             if sheets:
-                sheets.append_job(job)
+                approval_override = None
+                if auto_min > 0 and job.source_confidence_score >= 90:
+                    if opp_score >= auto_min and priority in ("Immediate", "High"):
+                        approval_override = "APPROVED_LONG"
+                    elif opp_score >= 70 and priority in ("Standard", "Short_Only"):
+                        approval_override = "APPROVED_SHORT"
+                sheets.append_job(job, approval_override=approval_override)
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     out_file = OUTPUT_DIR / "latest_radar_scan.json"
     out_file.write_text(json.dumps(saved_jobs, indent=2), encoding="utf-8")
-    logger.info("Radar completed. Newly discovered & verified jobs: %d", len(saved_jobs))
+    logger.info("Radar completed. Verified CS/IT/Teaching jobs logged: %d", len(saved_jobs))
     return saved_jobs
 
 

@@ -2,13 +2,14 @@ name: 02 Produce & Upload Approved Videos
 
 on:
   schedule:
-    - cron: "30 */2 * * *"  # Check Google Sheet every 2 hours for APPROVED_LONG / APPROVED_SHORT
+    - cron: "0 7 * * *"    # 12:30 PM IST (Afternoon slot)
+    - cron: "30 12 * * *"  # 06:00 PM IST (Evening prime slot)
   workflow_dispatch:
 
 jobs:
   produce-and-upload:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 
@@ -36,7 +37,7 @@ jobs:
           restore-keys: |
             org-logos-v2-
 
-      - name: Render & Upload Approved Queue
+      - name: Render & Upload Approved Queue (Live + Evergreen + Sunday Radar)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: gemini-2.5-flash
@@ -48,6 +49,9 @@ jobs:
           TTS_VOICE: en-IN-PrabhatNeural
           TTS_RATE: "+4%"
           DEFAULT_PRIVACY_STATUS: public
+          STRICT_AI_ONLY: "true"
+          AUTO_FILL_EVERGREEN: "true"
+          MAX_DAILY_LONG: "1"
         run: python -m src.pipeline.produce_approved
 
       - name: Upload Rendered Media Artifacts (Preview Backup)

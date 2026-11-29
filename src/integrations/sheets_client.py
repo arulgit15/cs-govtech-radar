@@ -1,4 +1,4 @@
-"""Google Sheets database client (4-tab CS GovTech Radar OS)."""
+"""Google Sheets database client (4-tab CS GovTech Radar OS with Evergreen & Roundup support)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from typing import Any, Optional
 import gspread
 from google.oauth2.service_account import Credentials as ServiceAccountCredentials
 
-from src.config import get_env, load_org_master
+from src.config import CONFIG_DIR, get_env, load_org_master
 from src.integrations.google_oauth import get_google_oauth_credentials
 from src.models import DegreeMatrix, VerifiedJob
 
@@ -90,6 +90,13 @@ ANALYTICS_HEADERS = [
 ]
 
 
+def _load_evergreen_seed() -> list[dict[str, Any]]:
+    path = CONFIG_DIR / "evergreen_seed.json"
+    if not path.exists():
+        return []
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 class SheetsClient:
     """Thin gspread wrapper for reading/updating CS GovTech Radar Google Sheets."""
 
@@ -129,15 +136,16 @@ class SheetsClient:
             ws.update("A1", [headers])
         return ws
 
-    def initialize_schema(self) -> None:
-        """Create all 4 tabs and seed Org_Master if empty."""
+    def initialize_schema(self, refresh_org_master: bool = True) -> None:
+        """Create all 4 tabs and seed Org_Master + Evergreen_Queue."""
         org_ws = self._ensure_tab("Org_Master", ORG_HEADERS)
         self._ensure_tab("Jobs_Master", JOBS_HEADERS)
-        self._ensure_tab("Evergreen_Queue", EVERGREEN_HEADERS)
+        eg_ws = self._ensure_tab("Evergreen_Queue", EVERGREEN_HEADERS)
         self._ensure_tab("Analytics_Daily", ANALYTICS_HEADERS)
 
-        if len(org_ws.get_all_values()) <= 1:
-            rows = [
+        existing_orgs = {r[0] for r in org_ws.get_all_values()[1:] if r}
+        if refresh_org_master or not existing_orgs:
+            new_org_rows = [
                 [
                     o["org_id"],
                     o["org_name"],
@@ -148,9 +156,28 @@ class SheetsClient:
                     ", ".join(o.get("keywords", [])),
                 ]
                 for o in load_org_master()
+                if o["org_id"] not in existing_orgs
             ]
-            if rows:
-                org_ws.append_rows(rows)
+            if new_org_rows:
+                org_ws.append_rows(new_org_rows)
+
+        existing_eg = {r[0] for r in eg_ws.get_all_values()[1:] if r}
+        new_eg_rows = [
+            [
+                item["idea_id"],
+                item["bucket"],
+                item["topic"],
+                item["target_audience"],
+                item["suggested_title"],
+                str(item["evergreen_score"]),
+                "QUEUED",
+                "",
+            ]
+            for item in _load_evergreen_seed()
+            if item["idea_id"] not in existing_eg
+        ]
+        if new_eg_rows:
+            eg_ws.append_rows(new_eg_rows)
 
     def get_existing_pdf_hashes(self) -> set[str]:
         ws = self._ensure_tab("Jobs_Master", JOBS_HEADERS)
@@ -158,9 +185,12 @@ class SheetsClient:
         vals = ws.col_values(col_idx)[1:]
         return {v.strip() for v in vals if v.strip()}
 
-    def append_job(self, job: VerifiedJob) -> None:
+    def append_job(self, job: VerifiedJob, approval_override: Optional[str] = None) -> None:
         ws = self._ensure_tab("Jobs_Master", JOBS_HEADERS)
-        approval = "PENDING_REVIEW" if job.source_confidence_score >= 75 else "BLOCKED_VERIFY"
+        if approval_override:
+            approval = approval_override
+        else:
+            approval = "PENDING_REVIEW" if job.source_confidence_score >= 75 else "BLOCKED_VERIFY"
         row = [
             job.job_id,
             job.organization,
@@ -228,6 +258,45 @@ class SheetsClient:
                 out.append((idx, job, status))
         return out
 
+    def get_active_roundup_jobs(self) -> list[dict[str, Any]]:
+        """Return active verified jobs eligible for Sunday Weekly CS Recruitment Radar."""
+        ws = self._ensure_tab("Jobs_Master", JOBS_HEADERS)
+        records = ws.get_all_records()
+        active: list[dict[str, Any]] = []
+        for rec in records:
+            if str(rec.get("Update_Status", "")) != "Active":
+                continue
+            try:
+                conf = int(rec.get("Source_Confidence_Score", 0) or 0)
+            except ValueError:
+                conf = 0
+            if conf >= 75:
+                active.append(rec)
+        return active
+
+    def has_job_id(self, job_id: str) -> bool:
+        ws = self._ensure_tab("Jobs_Master", JOBS_HEADERS)
+        ids = {v.strip() for v in ws.col_values(1)[1:] if v.strip()}
+        return job_id in ids
+
+    def get_next_evergreen_topic(self) -> Optional[tuple[int, dict[str, Any]]]:
+        """Return next APPROVED or QUEUED topic row from Evergreen_Queue."""
+        ws = self._ensure_tab("Evergreen_Queue", EVERGREEN_HEADERS)
+        records = ws.get_all_records()
+        # Prioritize explicitly APPROVED topics first, then QUEUED in order
+        for target_status in ("APPROVED", "QUEUED"):
+            for idx, rec in enumerate(records, start=2):
+                st = str(rec.get("Approval_Status", "")).strip().upper()
+                url = str(rec.get("Video_URL", "")).strip()
+                if st == target_status and not url:
+                    return idx, rec
+        return None
+
+    def mark_evergreen_uploaded(self, row_num: int, video_url: str, status: str) -> None:
+        ws = self._ensure_tab("Evergreen_Queue", EVERGREEN_HEADERS)
+        ws.update_cell(row_num, EVERGREEN_HEADERS.index("Approval_Status") + 1, status)
+        ws.update_cell(row_num, EVERGREEN_HEADERS.index("Video_URL") + 1, video_url)
+
     def update_job_production(
         self,
         row_num: int,
@@ -235,7 +304,7 @@ class SheetsClient:
         pinned_comment: str,
         long_url: str = "",
         short_url: str = "",
-        upload_status: str = "Draft_Private",
+        upload_status: str = "Published_Public",
     ) -> None:
         ws = self._ensure_tab("Jobs_Master", JOBS_HEADERS)
         updates = {

@@ -1,18 +1,24 @@
-"""Produce long-form MP4 (clean + native CC), Short MP4 (WordBoundary captions), 3 logo thumbnails, and auto-publish."""
+"""Hands-off Production Runner: Live Jobs + Sunday Weekly Radar + Evergreen Queue + Caps."""
 
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 import json
 import logging
 from pathlib import Path
+from typing import Optional
 
-from src.ai.gemini_pipeline import generate_video_package
+from src.ai.gemini_pipeline import (
+    generate_evergreen_package,
+    generate_video_package,
+    generate_weekly_roundup_package,
+)
 from src.audio.tts_engine import synthesize_scenes
 from src.config import OUTPUT_DIR, get_env
 from src.integrations.sheets_client import SheetsClient
-from src.integrations.youtube_uploader import upload_video
-from src.models import VerifiedJob
+from src.integrations.youtube_uploader import count_today_channel_uploads, upload_video
+from src.models import VerifiedJob, VideoPackage
 from src.thumbnails.generate_thumbnails import generate_thumbnails_for_job
 from src.video.scene_renderer import render_scenes_to_png
 from src.video.video_composer import compose_video
@@ -21,30 +27,27 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger(__name__)
 
 
-async def produce_job_assets(
+async def render_and_upload_package(
     job: VerifiedJob,
+    pkg: VideoPackage,
     mode: str = "APPROVED_LONG",
     upload_to_youtube: bool = True,
 ) -> dict:
-    """Build complete audio, video, Short, 3 logo thumbnails, and publish per DEFAULT_PRIVACY_STATUS."""
+    """Shared renderer + uploader for Live Jobs, Evergreen Guides, and Weekly Roundups."""
     job_dir = OUTPUT_DIR / job.job_id
     job_dir.mkdir(parents=True, exist_ok=True)
-
-    pkg = generate_video_package(job)
     (job_dir / "video_package.json").write_text(pkg.model_dump_json(indent=2), encoding="utf-8")
 
-    # 1. Generate 3 distinct 1280x720 thumbnails with official org logo/emblem
     thumb_paths = await generate_thumbnails_for_job(job, job_dir / "thumbnails")
 
-    long_mp4: Path | None = None
-    long_srt: Path | None = None
+    long_mp4: Optional[Path] = None
+    long_srt: Optional[Path] = None
     if mode == "APPROVED_LONG":
         long_audio_dir = job_dir / "audio_long"
         long_scene_auds, long_wav, long_srt = await synthesize_scenes(
             pkg.long_scenes, long_audio_dir, words_per_cue=8
         )
         long_pngs = await render_scenes_to_png(pkg.long_scenes, job, job_dir / "frames_long", is_short=False)
-        # Keep 16:9 visuals unobstructed; upload SRT as native YouTube Closed Captions
         long_mp4 = compose_video(
             scene_pngs=long_pngs,
             scene_audios=long_scene_auds,
@@ -56,7 +59,6 @@ async def produce_job_assets(
             burn_subtitles=False,
         )
 
-    # 2. Companion 9:16 Short with millisecond-synced 4-word WordBoundary captions
     short_audio_dir = job_dir / "audio_short"
     short_scene_auds, short_wav, short_srt = await synthesize_scenes(
         pkg.short_scenes, short_audio_dir, words_per_cue=4
@@ -89,9 +91,11 @@ async def produce_job_assets(
                     tags=pkg.hashtags,
                     thumbnail_path=thumb_paths[0] if thumb_paths else None,
                     srt_path=long_srt,
+                    comment_text=pkg.pinned_comment,
                     privacy_status=target_privacy,
                 )
                 actual_states.append(st_long)
+
             short_title = f"{job.organization.split('(')[0].strip()}: {job.job_title} #Shorts"
             short_url, st_short = upload_video(
                 video_path=short_mp4,
@@ -100,6 +104,7 @@ async def produce_job_assets(
                 tags=pkg.hashtags + ["Shorts"],
                 thumbnail_path=None,
                 srt_path=short_srt,
+                comment_text=pkg.pinned_comment,
                 privacy_status=target_privacy,
             )
             actual_states.append(st_short)
@@ -126,26 +131,82 @@ async def produce_job_assets(
     }
 
 
-async def run_approved_queue(max_per_run: int = 2) -> list[dict]:
-    """Process approved rows from Google Sheets and update status after render/upload."""
+async def produce_job_assets(
+    job: VerifiedJob,
+    mode: str = "APPROVED_LONG",
+    upload_to_youtube: bool = True,
+) -> dict:
+    """Backward-compatible helper used by run_local_demo and direct calls."""
+    pkg = generate_video_package(job)
+    return await render_and_upload_package(job, pkg, mode=mode, upload_to_youtube=upload_to_youtube)
+
+
+async def run_approved_queue() -> list[dict]:
+    """Run daily hands-off pipeline: Sunday Roundup -> Live Approved Jobs -> Evergreen Fill."""
     sheets = SheetsClient.from_env_optional()
     if not sheets:
-        logger.info("Google Sheets not configured; nothing to pull from approval queue.")
+        logger.info("Google Sheets not configured; queue skipped.")
         return []
 
-    approved = sheets.get_approved_jobs()[:max_per_run]
+    max_daily_long = max(1, int(get_env("MAX_DAILY_LONG", "1") or "1"))
+    max_daily_total = max_daily_long * 2  # Each Long pairs with 1 Short
+    already_uploaded_today = count_today_channel_uploads()
+    remaining_pairs = max(0, (max_daily_total - already_uploaded_today) // 2)
+
+    if remaining_pairs <= 0:
+        logger.info("Daily upload cap reached (%d uploads today on YouTube); skipping run.", already_uploaded_today)
+        return []
+
     results: list[dict] = []
+    ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+
+    # 1. Sunday Weekly CS Recruitment Radar (weekday() == 6)
+    if ist_now.weekday() == 6 and remaining_pairs > 0:
+        week_id = f"WEEKLY-{ist_now.strftime('%Y-W%W')}"
+        if not sheets.has_job_id(week_id):
+            active_jobs = sheets.get_active_roundup_jobs()
+            if active_jobs:
+                logger.info("Building Sunday Weekly CS Recruitment Radar (%s) with %d active jobs", week_id, len(active_jobs))
+                syn_job, pkg = generate_weekly_roundup_package(week_id, active_jobs)
+                res = await render_and_upload_package(syn_job, pkg, mode="APPROVED_LONG", upload_to_youtube=True)
+                sheets.append_job(syn_job, approval_override="WEEKLY_DONE")
+                results.append(res)
+                remaining_pairs -= 1
+
+    # 2. Live Verified Approved Jobs
+    approved = sheets.get_approved_jobs()
     for row_num, job, approval_mode in approved:
-        res = await produce_job_assets(job, mode=approval_mode, upload_to_youtube=True)
-        sheets.update_job_production(
-            row_num=row_num,
-            title=res["recommended_title"],
-            pinned_comment=res["pinned_comment"],
-            long_url=res["long_url"],
-            short_url=res["short_url"],
-            upload_status=res["upload_status"],
-        )
-        results.append(res)
+        if remaining_pairs <= 0:
+            break
+        try:
+            res = await produce_job_assets(job, mode=approval_mode, upload_to_youtube=True)
+            sheets.update_job_production(
+                row_num=row_num,
+                title=res["recommended_title"],
+                pinned_comment=res["pinned_comment"],
+                long_url=res["long_url"],
+                short_url=res["short_url"],
+                upload_status=res["upload_status"],
+            )
+            results.append(res)
+            remaining_pairs -= 1
+        except Exception as exc:
+            logger.error("Skipped %s due to strict AI/render error (will retry next run): %s", job.job_id, exc)
+
+    # 3. Auto-Fill Empty Slot from Evergreen_Queue
+    auto_evergreen = get_env("AUTO_FILL_EVERGREEN", "true").lower() == "true"
+    if auto_evergreen and remaining_pairs > 0:
+        eg = sheets.get_next_evergreen_topic()
+        if eg:
+            eg_row, topic_rec = eg
+            try:
+                syn_job, pkg = generate_evergreen_package(topic_rec)
+                res = await render_and_upload_package(syn_job, pkg, mode="APPROVED_LONG", upload_to_youtube=True)
+                sheets.mark_evergreen_uploaded(eg_row, res["long_url"] or res["short_url"], res["upload_status"])
+                results.append(res)
+            except Exception as exc:
+                logger.error("Evergreen item %s failed cleanly: %s", topic_rec.get("Idea_ID"), exc)
+
     return results
 
 

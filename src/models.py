@@ -1,4 +1,4 @@
-"""Strict Pydantic models for verified recruitments, scripts, and pipeline assets."""
+"""Strict Pydantic models for verified recruitments, evergreen content, and pipeline assets."""
 
 from __future__ import annotations
 
@@ -16,9 +16,18 @@ RecruitmentType = Literal[
     "Unknown",
 ]
 
+RoleTrack = Literal[
+    "IT_Software",
+    "Teaching_Faculty",
+    "Research_JRF",
+    "Data_AI_Cyber",
+    "Hybrid_CS",
+    "Non_CS",
+]
+
 
 class DegreeMatrix(BaseModel):
-    """Exact degree-by-degree eligibility extracted strictly from official PDF."""
+    """Exact degree-by-degree eligibility extracted strictly from official source."""
 
     btech_cse: Literal["Yes", "No", "Unclear"] = "Unclear"
     btech_it: Literal["Yes", "No", "Unclear"] = "Unclear"
@@ -40,6 +49,8 @@ class VerifiedJob(BaseModel):
     organization: str
     org_category: str
     job_title: str
+    has_cs_it_post: bool = True
+    role_track: RoleTrack = "IT_Software"
     recruitment_type: RecruitmentType = "Unknown"
     advt_number: str = "Not Disclosed"
     official_url: str
@@ -101,7 +112,7 @@ class ThumbnailConceptItem(BaseModel):
 
 
 class VideoPackage(BaseModel):
-    """Complete 12-asset output generated from one VerifiedJob."""
+    """Complete 12-asset output generated from one VerifiedJob or EvergreenTopic."""
 
     job_id: str
     seo_titles: list[str]

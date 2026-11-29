@@ -1,4 +1,4 @@
-"""Google Gemini 2.5 Flash Free-Tier extraction & 17-point video package builder."""
+"""Google Gemini 2.5 Flash Free-Tier extraction, retry guard, 17-point scripts, Evergreen & Sunday Roundup."""
 
 from __future__ import annotations
 
@@ -6,7 +6,8 @@ from datetime import datetime, timezone
 import json
 import logging
 import re
-from typing import Optional
+import time
+from typing import Any, Optional
 
 from google import genai
 from google.genai import types
@@ -24,6 +25,34 @@ def _get_client() -> Optional[genai.Client]:
     return genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1beta"))
 
 
+def _generate_with_retry(client: genai.Client, contents: str, schema: Any, temperature: float, retries: int = 3) -> str:
+    """Call Gemini v1beta structured JSON with exponential backoff for 503/429 spikes."""
+    model_name = get_env("GEMINI_MODEL", "gemini-2.5-flash")
+    delays = (2.0, 5.0, 10.0)
+    last_exc: Optional[Exception] = None
+
+    for attempt in range(retries):
+        try:
+            resp = client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=schema,
+                    temperature=temperature,
+                ),
+            )
+            if resp.text:
+                return resp.text
+        except Exception as exc:
+            last_exc = exc
+            logger.warning("Gemini call failed (attempt %d/%d): %s", attempt + 1, retries, exc)
+        if attempt < retries - 1:
+            time.sleep(delays[min(attempt, len(delays) - 1)])
+
+    raise RuntimeError(f"Gemini failed after {retries} attempts: {last_exc}")
+
+
 def _slugify_id(org_name: str, advt_no: str) -> str:
     org_code = re.sub(r"[^A-Z0-9]", "", org_name.upper())[:6] or "GOV"
     advt_code = re.sub(r"[^A-Z0-9]", "", advt_no.upper())[-6:] or datetime.now(timezone.utc).strftime("%m%d%H")
@@ -39,45 +68,35 @@ def extract_verified_job(
     pdf_url: str,
     pdf_sha256: str,
 ) -> Optional[VerifiedJob]:
-    """Extract strict, non-hallucinated CS/IT recruitment facts from official PDF text."""
+    """Extract strict CS/IT/Teaching/Research facts; reject non-CS & ignore Agri/MBA/Civil posts."""
     client = _get_client()
     if not client:
-        logger.warning("GEMINI_API_KEY missing; skipping AI PDF extraction.")
+        logger.warning("GEMINI_API_KEY missing; skipping AI extraction.")
         return None
 
-    model_name = get_env("GEMINI_MODEL", "gemini-2.5-flash")
     prompt = f"""
-You are a strict Indian Government & PSU CS/IT Recruitment Fact Extractor.
-Extract ONLY facts explicitly written in the official notification text below.
+You are a strict Indian Government & PSU Computer Science Career Analyst.
+The document below may be a pure CS/IT notice OR a MIXED multi-department notice (e.g., Agriculture, MBA, Civil, Mechanical + IT Officer / Computer Science Assistant Professor).
 
 HARD RULES:
-1. Never invent vacancy counts, salaries, dates, or links. If missing, write "Not Disclosed".
-2. Never guess degree eligibility. Only mark "Yes" if the degree/branch is explicitly named in the text.
-   If the text uses "or equivalent", record the exact phrase in degree_matrix.equivalence_quote.
-3. Clearly distinguish Permanent vs Probation-Perm vs Contract vs Project vs Deputation vs Apprenticeship.
-4. Set gate_required=true ONLY if a valid GATE score is mandatory for CS/IT shortlisting.
-5. Set fresher_eligible=true ONLY if 0 years experience is explicitly permitted.
-6. Provide concise verdict_apply_if and verdict_skip_if based strictly on facts in the PDF.
+1. Extract ONLY posts relevant to Computer Science / IT / Software / Data / Cyber / CS Teaching (Assistant Professor, Associate Professor, Professor, Lecturer, PGT/TGT CS, ITI COPA) / CS Research (JRF/SRF/Project Associate).
+   Completely IGNORE non-CS vacancies (Agriculture, Finance, HR, Civil, Mechanical, etc.) when counting `vacancy_count` or filling `job_title`.
+2. If the document has ZERO CS/IT/CS-Teaching/CS-Research roles (note: basic MS Office typing for a general clerk is NOT a CS technical role), set `has_cs_it_post=false` and `role_track="Non_CS"`.
+3. Never invent vacancy counts, salaries, dates, or links. Write "Not Disclosed" if missing.
+4. Never guess degree eligibility. Only mark "Yes" if explicitly stated; capture verbatim `"or equivalent"` text in `degree_matrix.equivalence_quote`.
+5. Clearly separate Permanent vs Probation-Perm vs Contract vs Project vs Deputation vs Apprenticeship.
 
 Organization: {org_name}
 Category: {org_category}
 Official Career URL: {official_url}
-Official PDF URL: {pdf_url}
+Official PDF URL: {pdf_url or "HTML Official Notice Only"}
 
-NOTIFICATION TEXT:
+SOURCE TEXT:
 {raw_text[:28000]}
 """
     try:
-        response = client.models.generate_content(
-            model=model_name,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=VerifiedJob,
-                temperature=0.1,
-            ),
-        )
-        data = json.loads(response.text)
+        raw_json = _generate_with_retry(client, prompt, VerifiedJob, temperature=0.1)
+        data = json.loads(raw_json)
         data["organization"] = org_name
         data["org_category"] = org_category
         data["official_url"] = official_url
@@ -87,12 +106,12 @@ NOTIFICATION TEXT:
             data["job_id"] = _slugify_id(org_name, data.get("advt_number", ""))
         return VerifiedJob.model_validate(data)
     except Exception as exc:
-        logger.error("Gemini extraction failed for %s: %s", pdf_url, exc)
+        logger.error("Gemini extraction failed for %s: %s", pdf_url or official_url, exc)
         return None
 
 
 def build_deterministic_video_package(job: VerifiedJob) -> VideoPackage:
-    """Deterministic fallback builder so tests and offline runs never fail."""
+    """Offline demo fallback builder (only used when STRICT_AI_ONLY=false)."""
     dm = job.degree_matrix
     nature_badge = job.recruitment_type.upper()
     gate_badge = "GATE REQUIRED" if job.gate_required else "NO GATE NEEDED"
@@ -149,8 +168,7 @@ def build_deterministic_video_package(job: VerifiedJob) -> VideoPackage:
                 f"Now let us run the exact CS and IT degree filter instead of guessing. "
                 f"BTech CSE is marked {dm.btech_cse}, BTech IT is {dm.btech_it}, MCA is {dm.mca}, "
                 f"MSc Computer Science is {dm.msc_cs_it}, BCA is {dm.bca}, and Diploma is {dm.diploma_cs}. "
-                f"Minimum marks stated are {dm.min_percentage}. Experience requirement is {job.experience_requirements}, "
-                f"and upper age limit is {job.age_limit}."
+                f"If your degree qualifies, hit the Like button, and comment your branch below so we prioritize matching openings for you."
             ),
         ),
         SceneSpec(
@@ -188,7 +206,7 @@ def build_deterministic_video_package(job: VerifiedJob) -> VideoPackage:
                 f"{job.deadline or 'the official closing date'}. In short, apply if "
                 f"{job.verdict_apply_if or 'your exact qualification is listed and the tenure fits your goal'}, "
                 f"and skip if {job.verdict_skip_if or 'you do not meet the mandatory clauses'}. "
-                f"Verified official links are in the pinned comment and description. Do not guess your eligibility, verify the clause."
+                f"Verified official links are in the pinned comment and description. Subscribe to CS GovTech Radar so you never miss our Sunday recruitment roundup."
             ),
         ),
     ]
@@ -219,7 +237,7 @@ def build_deterministic_video_package(job: VerifiedJob) -> VideoPackage:
             ],
             narration=(
                 f"Pay is {job.salary}. BTech CSE is {dm.btech_cse}, MCA is {dm.mca}, and BCA is {dm.bca}. "
-                f"Deadline is {job.deadline or 'listed in the official PDF'}. Watch the full breakdown linked below."
+                f"Comment your degree below and subscribe for verified CS government jobs."
             ),
         ),
     ]
@@ -248,8 +266,8 @@ def build_deterministic_video_package(job: VerifiedJob) -> VideoPackage:
         f"• Advt No: {job.advt_number} | Type: {job.recruitment_type}\n"
         f"• Last Date: {job.deadline or 'Check Official PDF'}\n"
         f"• Official Career Portal: {job.official_url}\n"
-        f"• Direct PDF: {job.notification_pdf or job.official_url}\n"
-        f"Don't guess your eligibility—verify the clause!"
+        f"• Direct PDF: {job.notification_pdf or job.official_url}\n\n"
+        f"Which degree are you applying with—BTech, MCA, BCA, or BSc? Comment below so we prioritize matching jobs!"
     )
 
     community = (
@@ -286,39 +304,151 @@ def build_deterministic_video_package(job: VerifiedJob) -> VideoPackage:
 
 
 def generate_video_package(job: VerifiedJob) -> VideoPackage:
-    """Generate a natural, non-robotic 17-point educational script package via Gemini 2.5 Flash."""
+    """Generate a 17-point educational script package via Gemini 2.5 Flash with strict no-fallback support."""
+    strict_only = get_env("STRICT_AI_ONLY", "false").lower() == "true"
     client = _get_client()
     if not client:
+        if strict_only:
+            raise RuntimeError("STRICT_AI_ONLY=true but GEMINI_API_KEY is missing.")
         return build_deterministic_video_package(job)
 
-    model_name = get_env("GEMINI_MODEL", "gemini-2.5-flash")
     prompt = f"""
-You are the lead scriptwriter and SEO strategist for "CS GovTech Radar" (@CSGovTechRadar), an authoritative Indian English YouTube channel for CS, IT, BTech, MCA, BCA, BSc/MSc CS, and Diploma students.
+You are the lead scriptwriter and SEO strategist for "CS GovTech Radar" (@CSGovTechRadar), an authoritative Indian English YouTube channel for CS, IT, BTech, MCA, BCA, BSc/MSc CS, Diploma, CS Teaching, and CS Research aspirants.
 
 Produce a complete VideoPackage JSON from ONLY this verified job object (never invent facts, seats, or dates):
 {job.model_dump_json(indent=2)}
 
-SCRIPT & STYLE RULES:
-1. Hook in first 8 seconds: organization + post + Permanent/Contractual + key degree/No-GATE hook. No generic intro like "Welcome back to my channel".
-2. Conversational, crisp Indian English sentences optimized for Text-to-Speech narration (no markdown symbols, no emojis, no raw URLs in `narration` fields).
-3. Produce 6-8 `long_scenes` covering all 17 points: Overview, Vacancies, Exact Degree Matrix (BTech CSE/IT/AI-DS, MCA, MSc, BCA, BSc, Diploma), Fresher/Experience/Age, Official Salary + clearly labeled realistic estimate, Selection & Syllabus, Important Dates & Fee, Rejection Traps, and Honest Who Should Apply / Skip Verdict.
-4. Produce 2-3 punchy `short_scenes` for a 40-second YouTube Short.
-5. Generate 10 curiosity-without-clickbait `seo_titles` (under 75 chars each), `recommended_title`, structured `description` with verified links, `chapters`, 3-5 `hashtags`, `pinned_comment`, `community_post`, and 3 `thumbnail_concepts` using 3 different archetypes from: DEGREE_MATRIX, HERO_STAMP, SPLIT_COMPARISON, CLAUSE_ZOOM, SECTOR_SCENE.
+SCRIPT, ENGAGEMENT & COMPLIANCE RULES:
+1. Hook in first 8 seconds: organization + post + Permanent/Contractual + key degree/No-GATE hook. No generic intro.
+2. Conversational Indian English sentences optimized for TTS narration (no markdown symbols, no emojis, no raw URLs in `narration`).
+3. Produce 6-8 `long_scenes` covering all 17 points: Overview, Vacancies, Exact Degree Matrix, Fresher/Experience/Age, Official Salary + labeled realistic estimate, Selection & Syllabus, Dates & Fee, Rejection Traps, and Who Should Apply / Skip Verdict.
+4. NATURAL ENGAGEMENT CTAs:
+   - Right after the Degree Matrix scene, include a short natural prompt: ask viewers to Like if their degree qualifies and Comment their degree (BTech/MCA/BCA/BSc) so you prioritize matching alerts.
+   - In the final scene, include a crisp Subscribe CTA for the Sunday Weekly CS Recruitment Radar.
+5. Produce 2-3 punchy `short_scenes` for a 40-second YouTube Short ending with a Subscribe + Comment degree CTA.
+6. Generate 10 curiosity-without-clickbait `seo_titles` (<75 chars), `recommended_title`, `description` with official links, `chapters`, 3-5 `hashtags`, `pinned_comment` (with official links + engaging degree question), `community_post`, and 3 `thumbnail_concepts` using 3 different archetypes from: DEGREE_MATRIX, HERO_STAMP, SPLIT_COMPARISON, CLAUSE_ZOOM, SECTOR_SCENE.
 """
     try:
-        response = client.models.generate_content(
-            model=model_name,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=VideoPackage,
-                temperature=0.35,
-            ),
-        )
-        pkg = VideoPackage.model_validate_json(response.text)
+        raw_json = _generate_with_retry(client, prompt, VideoPackage, temperature=0.35)
+        pkg = VideoPackage.model_validate_json(raw_json)
         if not pkg.long_scenes or not pkg.short_scenes:
-            return build_deterministic_video_package(job)
+            raise ValueError("Empty scenes returned by Gemini.")
         return pkg
     except Exception as exc:
+        if strict_only:
+            raise RuntimeError(f"STRICT_AI_ONLY blocked fallback for {job.job_id}: {exc}") from exc
         logger.warning("Gemini VideoPackage fallback triggered (%s): %s", job.job_id, exc)
         return build_deterministic_video_package(job)
+
+
+def generate_evergreen_package(topic_row: dict[str, Any]) -> tuple[VerifiedJob, VideoPackage]:
+    """Generate a high-retention Evergreen / GovTech-Future career guide package."""
+    strict_only = get_env("STRICT_AI_ONLY", "false").lower() == "true"
+    idea_id = str(topic_row.get("Idea_ID", "EG-CUSTOM"))
+    topic = str(topic_row.get("Topic", "CS Government Career Guide"))
+    audience = str(topic_row.get("Target_Audience", "BTech/MCA/BCA/BSc CS"))
+    bucket = str(topic_row.get("Bucket", "Core Evergreen"))
+    suggested_title = str(topic_row.get("Suggested_Title", topic))
+
+    synthetic_job = VerifiedJob(
+        job_id=idea_id,
+        organization="CS GovTech Radar Guide",
+        org_category=bucket,
+        job_title=topic,
+        has_cs_it_post=True,
+        role_track="IT_Software",
+        recruitment_type="Permanent",
+        advt_number=idea_id,
+        official_url="https://www.ncs.gov.in/",
+        vacancy_count="Career Roadmap",
+        salary="Pay Level 6–10 / PSU",
+        deadline="Evergreen Guide",
+        fresher_eligible=True,
+        gate_required=False,
+        degree_matrix=DegreeMatrix(btech_cse="Yes", btech_it="Yes", mca="Yes", msc_cs_it="Yes", bca="Yes", bsc_cs_it="Yes", diploma_cs="Yes"),
+    )
+
+    client = _get_client()
+    if not client:
+        if strict_only:
+            raise RuntimeError("STRICT_AI_ONLY=true but GEMINI_API_KEY is missing for Evergreen.")
+        return synthetic_job, build_deterministic_video_package(synthetic_job)
+
+    prompt = f"""
+You are the senior CS career strategist for "CS GovTech Radar" (@CSGovTechRadar).
+Write a complete, deeply practical, non-generic YouTube VideoPackage JSON for this Evergreen Indian CS/IT Government Career topic:
+
+Idea ID: {idea_id}
+Category: {bucket}
+Topic: {topic}
+Target Audience: {audience}
+Suggested Title Anchor: {suggested_title}
+
+RULES:
+1. Do NOT invent fake active job openings or fake current vacancies; teach the real structural paths, recurring organizations (ISRO, NIC, DRDO, BARC, IBPS SO, SEBI, IITs, CU-Chayan, State PSCs), legal degree equivalence rules, and actionable preparation roadmaps.
+2. Produce 6-8 structured `long_scenes` (HOOK -> Core Framework -> Degree/Org Breakdown -> Pay/Selection Reality -> Mistakes to Avoid -> 90-Day Action Plan) plus 2-3 `short_scenes` (40s Short summary).
+3. Include natural mid-video Like/Comment CTA (ask viewers their degree & target exam) and Subscribe CTA at the end.
+4. No markdown/emojis/URLs inside `narration`. Provide 10 SEO titles, structured description, chapters, hashtags, pinned comment, community post, and 3 distinct thumbnail concepts.
+"""
+    raw_json = _generate_with_retry(client, prompt, VideoPackage, temperature=0.4)
+    pkg = VideoPackage.model_validate_json(raw_json)
+    pkg.job_id = idea_id
+    return synthetic_job, pkg
+
+
+def generate_weekly_roundup_package(roundup_id: str, active_jobs: list[dict[str, Any]]) -> tuple[VerifiedJob, VideoPackage]:
+    """Compile active verified CS/IT jobs into the Sunday Weekly CS Recruitment Radar video."""
+    strict_only = get_env("STRICT_AI_ONLY", "false").lower() == "true"
+    synthetic_job = VerifiedJob(
+        job_id=roundup_id,
+        organization="Weekly CS Radar",
+        org_category="Weekly Roundup",
+        job_title=f"{len(active_jobs)} Verified CS & IT Govt Openings Active Now",
+        has_cs_it_post=True,
+        role_track="IT_Software",
+        recruitment_type="Permanent",
+        advt_number=roundup_id,
+        official_url="https://employmentnews.gov.in/",
+        vacancy_count=f"{len(active_jobs)} Drives",
+        salary="Level 6–10 & PSU",
+        deadline="Next 7–30 Days",
+        fresher_eligible=True,
+        gate_required=False,
+    )
+
+    client = _get_client()
+    if not client:
+        if strict_only:
+            raise RuntimeError("STRICT_AI_ONLY=true but GEMINI_API_KEY is missing for Weekly Roundup.")
+        return synthetic_job, build_deterministic_video_package(synthetic_job)
+
+    compact = [
+        {
+            "job_id": j.get("Job_ID"),
+            "org": j.get("Organization"),
+            "title": j.get("Job_Title"),
+            "type": j.get("Recruitment_Type"),
+            "vacancies": j.get("Vacancy_Count"),
+            "salary": j.get("Salary"),
+            "deadline": j.get("Deadline"),
+            "url": j.get("Official_URL"),
+        }
+        for j in active_jobs[:8]
+    ]
+
+    prompt = f"""
+You are producing the flagship Sunday "Weekly CS Recruitment Radar" video for @CSGovTechRadar.
+Summarize ONLY these verified active CS/IT notifications (do NOT add or invent any others):
+{json.dumps(compact, indent=2)}
+
+RULES:
+1. Cold hook in first 8 seconds summarizing total active drives & highlighted degrees.
+2. One crisp `long_scene` per active job (plus Opening Summary scene & Ending Degree Triage + Subscribe CTA scene).
+3. Clearly state Permanent vs Contract and exact Last Date for each.
+4. Also produce 2-3 punchy `short_scenes` highlighting the top 3 closing deadlines + Subscribe CTA.
+5. Put all official URLs cleanly inside `description` and `pinned_comment` (never inside `narration`).
+"""
+    raw_json = _generate_with_retry(client, prompt, VideoPackage, temperature=0.3)
+    pkg = VideoPackage.model_validate_json(raw_json)
+    pkg.job_id = roundup_id
+    return synthetic_job, pkg
