@@ -29,7 +29,7 @@ _THIRD_PARTY_CS_RE = re.compile(
 )
 _SKIP_TITLE_RE = re.compile(
     r"(admit[\s_-]?card|answer[\s_-]?key|question[\s_-]?paper|result|cut[\s_-]?off|"
-    r"syllabus|selection[\s_-]?list|merit[\s_-]?list)",
+    r"syllabus|selection[\s_-]?list|merit[\s_-]?list|exam[\s_-]?city|city[\s_-]?intimation|district[\s_-]?slip)",
     re.IGNORECASE,
 )
 _URL_IN_TEXT_RE = re.compile(r"https?://[^\s\"'<>]+")
@@ -46,9 +46,16 @@ def load_third_party_feeds() -> list[dict[str, Any]]:
 def _match_seeded_org(official_url: str, title: str, fallback_source: str) -> dict[str, Any]:
     """Resolve official domain back to Org_Master entry if seeded, else build a verified dept descriptor."""
     host = extract_hostname(official_url)
+    generic_roots = {"nic.in", "gov.in", "ac.in", "res.in", "edu.in"}
     for org in load_org_master():
         dom = org.get("domain", "").lower()
-        if dom and (host == dom or host.endswith(f".{dom}")):
+        career_host = extract_hostname(org.get("careers_url", ""))
+        if not dom:
+            continue
+        if dom in generic_roots:
+            if host == dom or (career_host and host == career_host):
+                return org
+        elif host == dom or host.endswith(f".{dom}"):
             return org
     short_org = re.split(r"[-:|(]", title)[0].strip()[:60] or host or fallback_source
     return {
