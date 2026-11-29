@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import json
 import logging
 import re
+import time
 
 from src.ai.gemini_pipeline import extract_verified_job
 from src.config import OUTPUT_DIR, get_env, load_org_master
@@ -29,8 +30,9 @@ _NON_VACANCY_RE = re.compile(
 )
 
 
-async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12) -> list[dict]:
-    """Scan all seeded official portals (PDF + 2-hop HTML) and log verified CS/IT/Teaching jobs."""
+async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12, max_runtime_sec: int = 660) -> list[dict]:
+    """Scan all seeded official portals + verified third-party leads under a safe runtime budget."""
+    started = time.monotonic()
     orgs = load_org_master()[:max_orgs]
     sheets = SheetsClient.from_env_optional()
 
@@ -40,7 +42,7 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12) -> list[dict]:
         existing_hashes = sheets.get_existing_pdf_hashes()
         existing_sigs = sheets.get_existing_job_signatures()
 
-    auto_min = int(get_env("AUTO_APPROVE_MIN_SCORE", "85") or "0")
+    auto_min = int(get_env("AUTO_APPROVE_MIN_SCORE", "75") or "0")
     saved_jobs: list[dict] = []
     sem = asyncio.Semaphore(8)
 
@@ -48,11 +50,17 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12) -> list[dict]:
         async with sem:
             return org, await fetch_portal_notices(org)
 
-    results = list(await asyncio.gather(*(scan_one(o) for o in orgs)))
-    third_party_leads = await fetch_verified_third_party_notices()
-    results.extend(third_party_leads)
+    portal_results, third_party_leads = await asyncio.gather(
+        asyncio.gather(*(scan_one(o) for o in orgs)),
+        fetch_verified_third_party_notices(),
+    )
+    # Process top 25 flagship official IT/Space/Defence portals first, then third-party leads, then remaining portals
+    results = list(portal_results[:25]) + third_party_leads + list(portal_results[25:])
 
     for org, (_, notices) in results:
+        if time.monotonic() - started >= max_runtime_sec:
+            logger.warning("Radar soft timeout (%ds) reached cleanly; saving progress.", max_runtime_sec)
+            break
         if not notices or len(saved_jobs) >= max_new_jobs:
             continue
 

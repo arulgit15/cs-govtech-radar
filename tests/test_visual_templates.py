@@ -39,9 +39,16 @@ def test_deterministic_package_and_scene_html():
     pkg = build_deterministic_video_package(job)
     assert len(pkg.long_scenes) >= 5
     assert len(pkg.short_scenes) >= 2
+    hook_html = build_scene_html(
+        pkg.long_scenes[0], job, total_scenes=len(pkg.long_scenes), logo_data_uri="data:image/png;base64,ABC"
+    )
+    assert "kpi-tile" in hook_html
+    assert 'class="org-logo" src="data:image/png;base64,ABC"' in hook_html
     html_out = build_scene_html(pkg.long_scenes[2], job, total_scenes=len(pkg.long_scenes))
     assert "CS GOVTECH RADAR" in html_out
     assert "BTech CSE" in html_out
+    short_html = build_scene_html(pkg.short_scenes[0], job, total_scenes=len(pkg.short_scenes), is_short=True)
+    assert "110px 140px 380px 56px" in short_html
 
 
 def test_three_unique_thumbnail_archetypes_generated():

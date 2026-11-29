@@ -25,6 +25,7 @@ from src.integrations.sheets_client import SheetsClient
 from src.integrations.youtube_uploader import count_today_channel_uploads, upload_video
 from src.models import VerifiedJob, VideoPackage
 from src.thumbnails.generate_thumbnails import generate_thumbnails_for_job
+from src.thumbnails.logo_fetcher import fetch_org_logo_data_uri
 from src.video.scene_renderer import render_scenes_to_png
 from src.video.video_composer import compose_video
 
@@ -43,6 +44,7 @@ async def render_and_upload_package(
     job_dir.mkdir(parents=True, exist_ok=True)
     (job_dir / "video_package.json").write_text(pkg.model_dump_json(indent=2), encoding="utf-8")
 
+    logo_uri = await fetch_org_logo_data_uri(job.organization, job.official_url)
     thumb_paths = await generate_thumbnails_for_job(
         job, job_dir / "thumbnails", preset_concepts=pkg.thumbnail_concepts
     )
@@ -55,7 +57,9 @@ async def render_and_upload_package(
         long_scene_auds, long_wav, long_srt = await synthesize_scenes(
             pkg.long_scenes, long_audio_dir, words_per_cue=8
         )
-        long_pngs = await render_scenes_to_png(pkg.long_scenes, job, job_dir / "frames_long", is_short=False)
+        long_pngs = await render_scenes_to_png(
+            pkg.long_scenes, job, job_dir / "frames_long", is_short=False, logo_data_uri=logo_uri
+        )
         long_mp4 = compose_video(
             scene_pngs=long_pngs,
             scene_audios=long_scene_auds,
@@ -69,9 +73,11 @@ async def render_and_upload_package(
 
     short_audio_dir = job_dir / "audio_short"
     short_scene_auds, short_wav, short_srt = await synthesize_scenes(
-        pkg.short_scenes, short_audio_dir, words_per_cue=4
+        pkg.short_scenes, short_audio_dir, words_per_cue=3
     )
-    short_pngs = await render_scenes_to_png(pkg.short_scenes, job, job_dir / "frames_short", is_short=True)
+    short_pngs = await render_scenes_to_png(
+        pkg.short_scenes, job, job_dir / "frames_short", is_short=True, logo_data_uri=logo_uri
+    )
     short_mp4 = compose_video(
         scene_pngs=short_pngs,
         scene_audios=short_scene_auds,
@@ -84,6 +90,7 @@ async def render_and_upload_package(
     )
 
     long_meta = build_seo_long_metadata(job, pkg, long_scene_auds)
+    short_meta = build_seo_short_metadata(job, pkg, long_url="")
     long_url = ""
     short_url = ""
     upload_status = "Rendered_Local"
@@ -129,10 +136,11 @@ async def render_and_upload_package(
         except Exception as exc:
             logger.warning("YouTube upload skipped/failed (%s); outputs saved locally.", exc)
 
+    primary_meta = long_meta if mode == "APPROVED_LONG" else short_meta
     return {
         "job_id": job.job_id,
-        "recommended_title": long_meta["title"],
-        "pinned_comment": long_meta["pinned_comment"],
+        "recommended_title": primary_meta["title"],
+        "pinned_comment": primary_meta["pinned_comment"],
         "long_mp4": str(long_mp4) if long_mp4 else "",
         "short_mp4": str(short_mp4),
         "thumbnails": [str(p) for p in thumb_paths],
@@ -160,19 +168,19 @@ async def run_approved_queue() -> list[dict]:
         return []
 
     max_daily_long = max(1, int(get_env("MAX_DAILY_LONG", "1") or "1"))
-    max_daily_total = max_daily_long * 2  # Each Long pairs with 1 Short
+    max_daily_total = max_daily_long * 2  # Each Long pairs with 1 Short; Shorts take 1 slot each
     already_uploaded_today = count_today_channel_uploads()
-    remaining_pairs = max(0, (max_daily_total - already_uploaded_today) // 2)
+    remaining_slots = max(0, max_daily_total - already_uploaded_today)
 
-    if remaining_pairs <= 0:
-        logger.info("Daily upload cap reached (%d uploads today on YouTube); skipping run.", already_uploaded_today)
+    if remaining_slots <= 0:
+        logger.info("Daily upload cap reached (%d/%d uploads today on YouTube); skipping run.", already_uploaded_today, max_daily_total)
         return []
 
     results: list[dict] = []
     ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
 
     # 1. Sunday Weekly CS Recruitment Radar (weekday() == 6)
-    if ist_now.weekday() == 6 and remaining_pairs > 0:
+    if ist_now.weekday() == 6 and remaining_slots >= 2:
         week_id = f"WEEKLY-{ist_now.strftime('%Y-W%W')}"
         if not sheets.has_job_id(week_id):
             active_jobs = sheets.get_active_roundup_jobs()
@@ -180,15 +188,25 @@ async def run_approved_queue() -> list[dict]:
                 logger.info("Building Sunday Weekly CS Recruitment Radar (%s) with %d active jobs", week_id, len(active_jobs))
                 syn_job, pkg = generate_weekly_roundup_package(week_id, active_jobs)
                 res = await render_and_upload_package(syn_job, pkg, mode="APPROVED_LONG", upload_to_youtube=True)
-                sheets.append_job(syn_job, approval_override="WEEKLY_DONE")
+                weekly_row = sheets.append_job(syn_job, approval_override="WEEKLY_DONE")
+                if weekly_row > 1:
+                    sheets.update_job_production(
+                        row_num=weekly_row,
+                        title=res["recommended_title"],
+                        pinned_comment=res["pinned_comment"],
+                        long_url=res["long_url"],
+                        short_url=res["short_url"],
+                        upload_status=res["upload_status"],
+                    )
                 results.append(res)
-                remaining_pairs -= 1
+                remaining_slots -= 2
 
-    # 2. Live Verified Approved Jobs
+    # 2. Live Verified Approved Jobs (APPROVED_LONG uses 2 slots; APPROVED_SHORT uses 1 slot)
     approved = sheets.get_approved_jobs()
     for row_num, job, approval_mode in approved:
-        if remaining_pairs <= 0:
-            break
+        needed_slots = 2 if approval_mode == "APPROVED_LONG" else 1
+        if remaining_slots < needed_slots:
+            continue
         try:
             res = await produce_job_assets(job, mode=approval_mode, upload_to_youtube=True)
             sheets.update_job_production(
@@ -200,13 +218,15 @@ async def run_approved_queue() -> list[dict]:
                 upload_status=res["upload_status"],
             )
             results.append(res)
-            remaining_pairs -= 1
+            remaining_slots -= needed_slots
+            if remaining_slots <= 0:
+                break
         except Exception as exc:
             logger.error("Skipped %s due to strict AI/render error (will retry next run): %s", job.job_id, exc)
 
     # 3. Auto-Fill Empty Slot from Evergreen_Queue
     auto_evergreen = get_env("AUTO_FILL_EVERGREEN", "true").lower() == "true"
-    if auto_evergreen and remaining_pairs > 0:
+    if auto_evergreen and remaining_slots >= 2:
         eg = sheets.get_next_evergreen_topic()
         if eg:
             eg_row, topic_rec = eg
@@ -215,6 +235,7 @@ async def run_approved_queue() -> list[dict]:
                 res = await render_and_upload_package(syn_job, pkg, mode="APPROVED_LONG", upload_to_youtube=True)
                 sheets.mark_evergreen_uploaded(eg_row, res["long_url"] or res["short_url"], res["upload_status"])
                 results.append(res)
+                remaining_slots -= 2
             except Exception as exc:
                 logger.error("Evergreen item %s failed cleanly: %s", topic_rec.get("Idea_ID"), exc)
 

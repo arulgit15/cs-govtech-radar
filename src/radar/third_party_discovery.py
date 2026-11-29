@@ -3,18 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import json
 import logging
 import re
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
 import httpx
 
-from src.config import CONFIG_DIR, load_org_master
+from src.config import CONFIG_DIR
 from src.radar.scraper import DiscoveredNotice
-from src.radar.verifier import extract_hostname, is_official_domain
+from src.radar.verifier import extract_hostname, is_official_domain, match_seeded_org
 
 logger = logging.getLogger(__name__)
 
@@ -45,18 +46,10 @@ def load_third_party_feeds() -> list[dict[str, Any]]:
 
 def _match_seeded_org(official_url: str, title: str, fallback_source: str) -> dict[str, Any]:
     """Resolve official domain back to Org_Master entry if seeded, else build a verified dept descriptor."""
+    matched = match_seeded_org(official_url)
+    if matched:
+        return matched
     host = extract_hostname(official_url)
-    generic_roots = {"nic.in", "gov.in", "ac.in", "res.in", "edu.in"}
-    for org in load_org_master():
-        dom = org.get("domain", "").lower()
-        career_host = extract_hostname(org.get("careers_url", ""))
-        if not dom:
-            continue
-        if dom in generic_roots:
-            if host == dom or (career_host and host == career_host):
-                return org
-        elif host == dom or host.endswith(f".{dom}"):
-            return org
     short_org = re.split(r"[-:|(]", title)[0].strip()[:60] or host or fallback_source
     return {
         "org_id": f"DISC_{re.sub(r'[^A-Z0-9]', '', host.upper())[:10] or 'GOV'}",
@@ -68,22 +61,21 @@ def _match_seeded_org(official_url: str, title: str, fallback_source: str) -> di
 
 
 def extract_official_urls_from_html(html_fragment: str, base_url: str = "") -> list[str]:
-    """Extract only official govt/PSU URLs from an aggregator snippet or article page (PDFs first)."""
+    """Extract only official govt/PSU URLs (PDFs first, then deep career paths above bare roots)."""
     soup = BeautifulSoup(html_fragment or "", "lxml")
     raw_candidates: list[str] = []
     for anchor in soup.find_all("a", href=True):
-        href = anchor["href"].strip()
+        href = html.unescape(anchor["href"].strip())
         if href and not href.startswith(("#", "javascript:", "mailto:")):
             raw_candidates.append(urljoin(base_url, href) if base_url else href)
 
-    # Also catch plain-text URLs inside RSS XML descriptions
-    raw_candidates.extend(_URL_IN_TEXT_RE.findall(html_fragment or ""))
+    raw_candidates.extend(html.unescape(u) for u in _URL_IN_TEXT_RE.findall(html_fragment or ""))
 
     official_pdfs: list[str] = []
     official_pages: list[str] = []
     seen: set[str] = set()
     for candidate in raw_candidates:
-        clean = candidate.rstrip(").,;]\"'")
+        clean = candidate.split("&quot;")[0].rstrip(").,;]\"'")
         if clean in seen or not is_official_domain(clean):
             continue
         seen.add(clean)
@@ -93,6 +85,13 @@ def extract_official_urls_from_html(html_fragment: str, base_url: str = "") -> l
         elif len(clean) > 12:
             official_pages.append(clean)
 
+    def _page_rank(u: str) -> tuple[int, int, int]:
+        lu = u.lower()
+        has_career_kw = 0 if any(k in lu for k in ("career", "recruit", "job", "vacanc", "advt", "notif")) else 1
+        has_path = 0 if urlparse(u).path.strip("/") else 1
+        return (has_career_kw, has_path, -len(u))
+
+    official_pages.sort(key=_page_rank)
     return official_pdfs + official_pages
 
 

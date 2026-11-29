@@ -15,7 +15,7 @@ import httpx
 from PIL import Image
 
 from src.config import ROOT_DIR, load_org_master
-from src.radar.verifier import extract_hostname
+from src.radar.verifier import extract_hostname, match_seeded_org
 
 logger = logging.getLogger(__name__)
 
@@ -67,16 +67,8 @@ def _to_png_data_uri(raw_bytes: bytes, save_path: Optional[Path] = None) -> Opti
 
 
 def _match_seed_org(org_name: str, official_url: str) -> Optional[dict]:
-    """Match an organization entry from org_master_seed.json by domain or name."""
-    host = extract_hostname(official_url)
-    name_low = org_name.lower()
-    for org in load_org_master():
-        dom = org.get("domain", "").lower()
-        if host and dom and (host == dom or host.endswith(f".{dom}")):
-            return org
-        if org.get("org_id", "").lower() in name_low or org.get("org_name", "").lower() in name_low:
-            return org
-    return None
+    """Match an organization entry from org_master_seed.json using shared domain/name rules."""
+    return match_seeded_org(official_url, org_name=org_name)
 
 
 def _cache_slug(org_name: str, official_url: str) -> str:

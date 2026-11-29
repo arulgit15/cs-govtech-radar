@@ -403,9 +403,10 @@ Suggested Title Anchor: {suggested_title}
 
 RULES:
 1. Do NOT invent fake active job openings or fake current vacancies; teach the real structural paths, recurring organizations (ISRO, NIC, DRDO, BARC, IBPS SO, SEBI, IITs, CU-Chayan, State PSCs), legal degree equivalence rules, and actionable preparation roadmaps.
-2. Produce 6-8 structured `long_scenes` (HOOK -> Core Framework -> Degree/Org Breakdown -> Pay/Selection Reality -> Mistakes to Avoid -> 90-Day Action Plan) plus 2-3 `short_scenes` (40s Short summary).
-3. Include natural mid-video Like/Comment CTA (ask viewers their degree & target exam) and Subscribe CTA at the end.
-4. No markdown/emojis/URLs inside `narration`. Provide 10 SEO titles, structured description, chapters, hashtags, pinned comment, community post, and 3 distinct thumbnail concepts.
+2. WRITE FOR THE EAR: Crisp 8-15 word spoken Indian-English sentences with commas, question marks, and exclamation pauses; always write "CS GovTech Radar" with spaces (never "CSGovTechRadar"). Never put markdown/emojis/raw URLs inside `narration`.
+3. Produce 6-8 structured `long_scenes` (5-sec cold HOOK -> Core Framework -> Degree/Org Breakdown -> Pay/Selection Reality -> Mistakes to Avoid -> 90-Day Action Plan) + natural Like/Comment/Subscribe CTAs.
+4. Produce 3-4 punchy `short_scenes` (28-40s total) opening with a 2-second stat/eligibility hook and directing viewers to the full guide link in the description.
+5. Make `recommended_title` and 10 `seo_titles` <= 65 chars starting with exact searched keywords (NEVER starting with "CS GovTech Radar:"). Put every URL on its own separate newline in `description` & `pinned_comment`, plus chapters, 4-5 hashtags, community_post, and 3 distinct thumbnail concepts.
 """
     raw_json = _generate_with_retry(client, prompt, VideoPackage, temperature=0.4)
     pkg = VideoPackage.model_validate_json(raw_json)

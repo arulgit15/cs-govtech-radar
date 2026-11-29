@@ -205,7 +205,7 @@ class SheetsClient:
             sigs.add(self.normalize_job_signature(str(rec.get("Organization", "")), str(rec.get("Job_Title", ""))))
         return sigs
 
-    def append_job(self, job: VerifiedJob, approval_override: Optional[str] = None) -> None:
+    def append_job(self, job: VerifiedJob, approval_override: Optional[str] = None) -> int:
         ws = self._ensure_tab("Jobs_Master", JOBS_HEADERS)
         if approval_override:
             approval = approval_override
@@ -247,7 +247,13 @@ class SheetsClient:
             "",
             job.model_dump_json(),
         ]
-        ws.append_row(row, value_input_option="USER_ENTERED")
+        resp = ws.append_row(row, value_input_option="USER_ENTERED")
+        if isinstance(resp, dict):
+            rng = str(resp.get("updates", {}).get("updatedRange", ""))
+            m = re.search(r"(\d+)$", rng)
+            if m:
+                return int(m.group(1))
+        return 0
 
     def get_approved_jobs(self) -> list[tuple[int, VerifiedJob, str]]:
         """Return (row_number, VerifiedJob, approval_status) for live APPROVED_LONG or APPROVED_SHORT."""

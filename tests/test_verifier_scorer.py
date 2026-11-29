@@ -7,7 +7,7 @@ from src.radar.date_parser import is_job_live, parse_indian_date, resolve_deadli
 from src.radar.pdf_extractor import slice_mixed_pages
 from src.radar.scorer import parse_days_remaining, score_opportunity
 from src.radar.third_party_discovery import extract_official_urls_from_html
-from src.radar.verifier import compute_source_confidence, is_official_domain
+from src.radar.verifier import compute_source_confidence, is_official_domain, match_seeded_org
 
 
 def test_official_domain_allowlist_blocks_aggregators():
@@ -150,7 +150,15 @@ def test_third_party_extractor_keeps_only_official_urls():
     <a href="https://www.careerpower.in/blog/wp-content/uploads/copy.pdf">Mirror PDF</a>
     <a href="https://slprb.ap.gov.in/apply-online/notif.pdf">Official PDF</a>
     <a href="https://www.freejobalert.com/other">Other</a>
+    <a href="https://www.bhel.com/">BHEL Home</a>
     <a href="https://www.isro.gov.in/Careers.html">ISRO</a>
     """
     urls = extract_official_urls_from_html(html)
-    assert urls == ["https://slprb.ap.gov.in/apply-online/notif.pdf", "https://www.isro.gov.in/Careers.html"]
+    assert urls == [
+        "https://slprb.ap.gov.in/apply-online/notif.pdf",
+        "https://www.isro.gov.in/Careers.html",
+        "https://www.bhel.com/",
+    ]
+    assert match_seeded_org("https://uppsc.up.nic.in/")["org_id"] == "UPPSC"
+    assert match_seeded_org("https://customdept.state.nic.in/") is None
+    assert match_seeded_org("https://www.recruitment.nic.in/advt.pdf")["org_id"] == "NIC"
