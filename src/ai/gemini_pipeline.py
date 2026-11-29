@@ -26,31 +26,41 @@ def _get_client() -> Optional[genai.Client]:
 
 
 def _generate_with_retry(client: genai.Client, contents: str, schema: Any, temperature: float, retries: int = 3) -> str:
-    """Call Gemini v1beta structured JSON with exponential backoff for 503/429 spikes."""
-    model_name = get_env("GEMINI_MODEL", "gemini-2.5-flash")
+    """Call Gemini v1beta structured JSON with backoff and automatic Flash -> Flash-Lite cascade."""
+    primary = get_env("GEMINI_MODEL", "gemini-2.5-flash")
+    model_cascade = []
+    for candidate in (primary, "gemini-2.5-flash-lite", "gemini-2.5-flash"):
+        if candidate not in model_cascade:
+            model_cascade.append(candidate)
+
     delays = (2.0, 5.0, 10.0)
     last_exc: Optional[Exception] = None
 
-    for attempt in range(retries):
-        try:
-            resp = client.models.generate_content(
-                model=model_name,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=schema,
-                    temperature=temperature,
-                ),
-            )
-            if resp.text:
-                return resp.text
-        except Exception as exc:
-            last_exc = exc
-            logger.warning("Gemini call failed (attempt %d/%d): %s", attempt + 1, retries, exc)
-        if attempt < retries - 1:
-            time.sleep(delays[min(attempt, len(delays) - 1)])
+    for model_name in model_cascade:
+        for attempt in range(retries):
+            try:
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        response_schema=schema,
+                        temperature=temperature,
+                    ),
+                )
+                if resp.text:
+                    return resp.text
+            except Exception as exc:
+                last_exc = exc
+                msg = str(exc)
+                logger.warning("Gemini [%s] failed (attempt %d/%d): %s", model_name, attempt + 1, retries, msg[:180])
+                # On daily quota exhaustion (429), immediately switch to next model in cascade
+                if "429" in msg or "RESOURCE_EXHAUSTED" in msg or "404" in msg:
+                    break
+            if attempt < retries - 1:
+                time.sleep(delays[min(attempt, len(delays) - 1)])
 
-    raise RuntimeError(f"Gemini failed after {retries} attempts: {last_exc}")
+    raise RuntimeError(f"Gemini failed across models {model_cascade}: {last_exc}")
 
 
 def _slugify_id(org_name: str, advt_no: str) -> str:

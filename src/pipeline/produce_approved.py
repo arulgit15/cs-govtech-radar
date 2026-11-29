@@ -38,7 +38,9 @@ async def render_and_upload_package(
     job_dir.mkdir(parents=True, exist_ok=True)
     (job_dir / "video_package.json").write_text(pkg.model_dump_json(indent=2), encoding="utf-8")
 
-    thumb_paths = await generate_thumbnails_for_job(job, job_dir / "thumbnails")
+    thumb_paths = await generate_thumbnails_for_job(
+        job, job_dir / "thumbnails", preset_concepts=pkg.thumbnail_concepts
+    )
 
     long_mp4: Optional[Path] = None
     long_srt: Optional[Path] = None

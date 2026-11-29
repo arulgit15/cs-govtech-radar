@@ -1,7 +1,7 @@
 """Tests for Indian-English TTS normalizer and sentence-safe chunker."""
 
 from src.audio.text_normalizer import chunk_sentences, normalize_for_tts
-from src.audio.tts_engine import _group_words_to_cues
+from src.audio.tts_engine import _build_proportional_cues, _group_words_to_cues
 
 
 def test_normalize_indian_currency_and_degrees():
@@ -32,3 +32,14 @@ def test_group_words_to_cues_preserves_millisecond_boundaries():
     assert cues[0].end_sec == 1.0
     assert cues[0].text == "NIC is hiring"
     assert cues[1].text == "now online"
+
+
+def test_build_proportional_cues_splits_duration_proportionally():
+    cues = _build_proportional_cues("ISRO Scientist CS intake opens today", total_dur=6.0, words_per_cue=3)
+    assert len(cues) == 2
+    assert cues[0].start_sec == 0.0
+    assert cues[0].text == "ISRO Scientist CS"
+    assert cues[1].text == "intake opens today"
+    assert cues[1].end_sec == 6.0
+    assert cues[0].end_sec == cues[1].start_sec
+    assert _build_proportional_cues("   ", total_dur=3.0) == []

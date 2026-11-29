@@ -27,6 +27,7 @@ jobs:
         run: |
           pip install --upgrade pip
           pip install -r requirements.txt
+          pip install piper-tts huggingface_hub
           playwright install chromium --with-deps
 
       - name: Cache Official Organization Logos
@@ -36,6 +37,12 @@ jobs:
           key: org-logos-v2-${{ hashFiles('config/org_master_seed.json') }}
           restore-keys: |
             org-logos-v2-
+
+      - name: Cache Piper Neural TTS Voice
+        uses: actions/cache@v4
+        with:
+          path: assets/piper
+          key: piper-en-us-lessac-medium-v1
 
       - name: Render & Upload Approved Queue (Live + Evergreen + Sunday Radar)
         env:

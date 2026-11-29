@@ -16,10 +16,18 @@ from pydantic import BaseModel, Field
 
 from src.ai.gemini_pipeline import _generate_with_retry
 from src.config import get_env
-from src.models import VerifiedJob
+from src.models import ThumbnailConceptItem, VerifiedJob
 from src.thumbnails.logo_fetcher import fetch_org_logo_data_uri
 
 logger = logging.getLogger(__name__)
+
+VALID_ARCHETYPES: tuple[str, ...] = (
+    "DEGREE_MATRIX",
+    "HERO_STAMP",
+    "SPLIT_COMPARISON",
+    "CLAUSE_ZOOM",
+    "SECTOR_SCENE",
+)
 
 Archetype = Literal[
     "DEGREE_MATRIX",
@@ -173,8 +181,76 @@ def _default_variants(job: VerifiedJob) -> list[ThumbnailVariantSpec]:
     ]
 
 
-def plan_thumbnail_variants(job: VerifiedJob) -> list[ThumbnailVariantSpec]:
-    """Use Gemini 2.5 Flash Free Tier as Art Director for 3 distinct non-static variants."""
+def _split_hero_lines(hero_text: str) -> tuple[str, str]:
+    clean = " ".join((hero_text or "").strip().split()).upper()
+    if not clean:
+        return "CS / IT", "GOVT JOBS"
+    words = clean.split()
+    if len(words) == 1:
+        return words[0][:16], "VERIFIED"
+    mid = max(1, len(words) // 2)
+    return " ".join(words[:mid])[:18], " ".join(words[mid:])[:18]
+
+
+def _variants_from_concepts(
+    job: VerifiedJob,
+    concepts: Optional[list[ThumbnailConceptItem]],
+) -> Optional[list[ThumbnailVariantSpec]]:
+    """Convert VideoPackage thumbnail_concepts into 3 specs without an extra Gemini call."""
+    if not concepts or len(concepts) < 3:
+        return None
+
+    short_org = _clean_org_badge(job.organization)
+    pay_badge = _clean_pay_badge(job.salary)
+    is_contract = job.recruitment_type in ("Contract", "Project")
+    pill = "CONTRACTUAL" if is_contract else "PERMANENT GOVT"
+    palettes: dict[str, tuple[str, str, str]] = {
+        "DEGREE_MATRIX": ("#EF4444" if is_contract else "#10B981", "#3B82F6", "#0B1120"),
+        "HERO_STAMP": ("#F59E0B", "#38BDF8", "#090D24"),
+        "SPLIT_COMPARISON": ("#38BDF8", "#F59E0B", "#0B1325"),
+        "CLAUSE_ZOOM": ("#EF4444", "#F59E0B", "#130B14"),
+        "SECTOR_SCENE": ("#10B981", "#38BDF8", "#0A1412"),
+    }
+
+    specs: list[ThumbnailVariantSpec] = []
+    seen: set[str] = set()
+    for item in concepts:
+        arch = (item.archetype or "").strip().upper().replace("-", "_").replace(" ", "_")
+        if arch not in VALID_ARCHETYPES or arch in seen:
+            continue
+        seen.add(arch)
+        h1, h2 = _split_hero_lines(item.hero_text)
+        accent, sec, bg = palettes[arch]
+        specs.append(
+            ThumbnailVariantSpec(
+                archetype=arch,  # type: ignore[arg-type]
+                org_badge=short_org,
+                status_pill=pill if arch != "CLAUSE_ZOOM" else "READ CLAUSE",
+                hero_line_1=h1,
+                hero_line_2=h2,
+                sub_callout=(item.sub_badge or pay_badge).strip().upper()[:26],
+                accent_hex=accent,
+                secondary_hex=sec,
+                bg_hex=bg,
+                clause_snippet=job.degree_matrix.equivalence_quote[:120]
+                or f"Post: {job.job_title} ({job.recruitment_type})",
+            )
+        )
+        if len(specs) == 3:
+            return specs
+    return None
+
+
+def plan_thumbnail_variants(
+    job: VerifiedJob,
+    preset_concepts: Optional[list[ThumbnailConceptItem]] = None,
+) -> list[ThumbnailVariantSpec]:
+    """Use preset VideoPackage concepts if distinct, else Gemini Art Director for 3 variants."""
+    reused = _variants_from_concepts(job, preset_concepts)
+    if reused:
+        logger.info("Reused 3 distinct thumbnail concepts from VideoPackage (0 extra Gemini calls).")
+        return reused
+
     api_key = get_env("GEMINI_API_KEY")
     if not api_key or api_key == "your_gemini_api_key_here":
         return _default_variants(job)
@@ -428,10 +504,14 @@ def build_thumbnail_html(
 </html>"""
 
 
-async def generate_thumbnails_for_job(job: VerifiedJob, out_dir: Path) -> list[Path]:
+async def generate_thumbnails_for_job(
+    job: VerifiedJob,
+    out_dir: Path,
+    preset_concepts: Optional[list[ThumbnailConceptItem]] = None,
+) -> list[Path]:
     """Generate 3 distinct, textured 1280x720 high-CTR PNG thumbnails with org logo."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    variants = plan_thumbnail_variants(job)
+    variants = plan_thumbnail_variants(job, preset_concepts=preset_concepts)
     logo_uri = await fetch_org_logo_data_uri(job.organization, job.official_url)
     paths: list[Path] = []
 

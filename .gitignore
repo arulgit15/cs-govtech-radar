@@ -16,6 +16,7 @@ venv/
 # Generated media & temp artifacts
 output/
 assets/logos/*.png
+assets/piper/
 tmp/
 *.mp4
 *.mp3

@@ -6,17 +6,25 @@ import asyncio
 from datetime import datetime, timezone
 import json
 import logging
+import re
 
 from src.ai.gemini_pipeline import extract_verified_job
 from src.config import OUTPUT_DIR, get_env, load_org_master
 from src.integrations.sheets_client import SheetsClient
-from src.radar.pdf_extractor import download_pdf, extract_pdf_text, sha256_bytes
+from src.radar.pdf_extractor import CS_PAGE_PATTERN, download_pdf, extract_pdf_text, sha256_bytes
 from src.radar.scorer import score_opportunity
 from src.radar.scraper import fetch_portal_notices, resolve_html_notice
 from src.radar.verifier import compute_source_confidence
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
+
+_NON_VACANCY_RE = re.compile(
+    r"(selection[\s_-]?list|merit[\s_-]?list|final[\s_-]?result|corrigendum|"
+    r"tender|admit[\s_-]?card|answer[\s_-]?key|shortlisted[\s_-]?candidates|"
+    r"selected[\s_-]?candidates|wait(?:ing)?[\s_-]?list|provisional[\s_-]?list)",
+    re.IGNORECASE,
+)
 
 
 async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12) -> list[dict]:
@@ -42,9 +50,14 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12) -> list[dict]:
         if not notices or len(saved_jobs) >= max_new_jobs:
             continue
 
+        html_hops = 0
         for notice in notices:
             if len(saved_jobs) >= max_new_jobs:
                 break
+
+            if _NON_VACANCY_RE.search(f"{notice.notice_title} {notice.target_url}"):
+                logger.info("Skipping non-vacancy notice: %s (%s)", notice.notice_title, notice.target_url)
+                continue
 
             pdf_url = notice.target_url if notice.is_pdf else ""
             raw_text = ""
@@ -59,8 +72,14 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12) -> list[dict]:
                     continue
                 raw_text = extract_pdf_text(pdf_bytes, max_pages=60)
             else:
+                if html_hops >= 3:
+                    continue
+                html_hops += 1
                 linked_pdf, html_text, html_hash = await resolve_html_notice(notice)
                 if linked_pdf:
+                    if _NON_VACANCY_RE.search(linked_pdf):
+                        logger.info("Skipping linked non-vacancy PDF: %s", linked_pdf)
+                        continue
                     pdf_bytes = await download_pdf(linked_pdf)
                     if pdf_bytes:
                         pdf_url = linked_pdf
@@ -75,6 +94,10 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12) -> list[dict]:
                     raw_text = html_text
 
             if len(raw_text) < 250:
+                continue
+
+            if len(CS_PAGE_PATTERN.findall(raw_text)) < 2:
+                logger.info("Skipping low CS/IT density notice before Gemini extraction: %s", notice.notice_title)
                 continue
 
             job = extract_verified_job(

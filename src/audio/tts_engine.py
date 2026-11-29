@@ -1,4 +1,4 @@
-"""6-Layer Zero-Break Long-Form Voiceover Engine (edge-tts WordBoundary + Piper fallback + FFmpeg)."""
+"""6-Layer Zero-Break Long-Form Voiceover Engine (edge-tts WordBoundary + auto Piper CPU fallback + FFmpeg)."""
 
 from __future__ import annotations
 
@@ -8,15 +8,19 @@ import logging
 from pathlib import Path
 import shutil
 import subprocess
+from typing import Optional
 import wave
 
 import edge_tts
 
 from src.audio.text_normalizer import chunk_sentences
-from src.config import get_env
+from src.config import ROOT_DIR, get_env
 from src.models import SceneSpec
 
 logger = logging.getLogger(__name__)
+
+PIPER_CACHE_DIR = ROOT_DIR / "assets" / "piper"
+DEFAULT_PIPER_VOICE = "en_US-lessac-medium"
 
 
 @dataclass
@@ -73,15 +77,53 @@ def _is_chunk_valid(audio_path: Path, text_chunk: str) -> bool:
     return True
 
 
+def _ensure_piper_model() -> Optional[Path]:
+    """Return configured Piper ONNX model or auto-download cached medium English voice from HuggingFace."""
+    custom = get_env("PIPER_MODEL_PATH")
+    if custom and Path(custom).exists():
+        return Path(custom)
+
+    PIPER_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    local_onnx = PIPER_CACHE_DIR / f"{DEFAULT_PIPER_VOICE}.onnx"
+    local_json = PIPER_CACHE_DIR / f"{DEFAULT_PIPER_VOICE}.onnx.json"
+    if local_onnx.exists() and local_json.exists():
+        return local_onnx
+
+    try:
+        from huggingface_hub import hf_hub_download  # type: ignore
+
+        subpath = "en/en_US/lessac/medium"
+        dl_onnx = Path(
+            hf_hub_download(
+                repo_id="rhasspy/piper-voices",
+                filename=f"{subpath}/{DEFAULT_PIPER_VOICE}.onnx",
+                local_dir=str(PIPER_CACHE_DIR),
+            )
+        )
+        dl_json = Path(
+            hf_hub_download(
+                repo_id="rhasspy/piper-voices",
+                filename=f"{subpath}/{DEFAULT_PIPER_VOICE}.onnx.json",
+                local_dir=str(PIPER_CACHE_DIR),
+            )
+        )
+        shutil.copy2(dl_onnx, local_onnx)
+        shutil.copy2(dl_json, local_json)
+        return local_onnx
+    except Exception as exc:
+        logger.warning("Auto-download of Piper voice model failed: %s", exc)
+        return None
+
+
 def _try_piper_fallback(text_chunk: str, out_wav: Path) -> bool:
-    """Offline CPU fallback using piper-tts if a local ONNX voice model is configured."""
-    model_path = get_env("PIPER_MODEL_PATH")
-    if not model_path or not Path(model_path).exists():
-        return False
+    """Offline CPU synthesis using piper-tts (immune to cloud IP blocking)."""
     try:
         from piper import PiperVoice  # type: ignore
 
-        voice = PiperVoice.load(model_path)
+        model_path = _ensure_piper_model()
+        if not model_path:
+            return False
+        voice = PiperVoice.load(str(model_path))
         with wave.open(str(out_wav), "wb") as wf:
             voice.synthesize(text_chunk, wf)
         return _is_chunk_valid(out_wav, text_chunk)
@@ -105,60 +147,84 @@ def _group_words_to_cues(word_events: list[tuple[float, float, str]], words_per_
     return cues
 
 
+def _build_proportional_cues(text_chunk: str, total_dur: float, words_per_cue: int = 5) -> list[CaptionCue]:
+    words = text_chunk.split()
+    if not words:
+        return []
+    groups = [" ".join(words[i : i + words_per_cue]) for i in range(0, len(words), words_per_cue)]
+    total_chars = sum(len(g) for g in groups) or 1
+    cues: list[CaptionCue] = []
+    cur = 0.0
+    for idx, grp in enumerate(groups):
+        share = (len(grp) / total_chars) * total_dur
+        end_s = total_dur if idx == len(groups) - 1 else min(total_dur, cur + share)
+        cues.append(CaptionCue(start_sec=cur, end_sec=max(cur + 0.2, end_s), text=grp))
+        cur = end_s
+    return cues
+
+
 async def _synthesize_chunk(
     text_chunk: str,
     voice: str,
     rate: str,
     mp3_path: Path,
     wav_path: Path,
-    retries: int = 3,
+    retries: int = 2,
     words_per_cue: int = 5,
-) -> tuple[Path, list[CaptionCue], float]:
-    """Synthesize one sentence-safe chunk via stream() capturing exact WordBoundary timings."""
-    for attempt in range(retries):
-        try:
-            comm = edge_tts.Communicate(text=text_chunk, voice=voice, rate=rate, boundary="WordBoundary")
-            word_events: list[tuple[float, float, str]] = []
-            with mp3_path.open("wb") as audio_fh:
-                async for item in comm.stream():
-                    itype = item.get("type")
-                    if itype == "audio":
-                        audio_fh.write(item["data"])
-                    elif itype == "WordBoundary":
-                        start_s = float(item["offset"]) / 10_000_000.0
-                        dur_s = float(item["duration"]) / 10_000_000.0
-                        word_text = str(item.get("text", "")).strip()
-                        if word_text:
-                            word_events.append((start_s, start_s + dur_s, word_text))
+    skip_edge: bool = False,
+) -> tuple[Path, list[CaptionCue], float, bool]:
+    """Synthesize one chunk via edge-tts stream() with automatic Piper CPU fallback."""
+    edge_blocked = skip_edge
+    if not skip_edge:
+        for attempt in range(retries):
+            try:
+                comm = edge_tts.Communicate(text=text_chunk, voice=voice, rate=rate, boundary="WordBoundary")
+                word_events: list[tuple[float, float, str]] = []
+                with mp3_path.open("wb") as audio_fh:
+                    async for item in comm.stream():
+                        itype = item.get("type")
+                        if itype == "audio":
+                            audio_fh.write(item["data"])
+                        elif itype == "WordBoundary":
+                            start_s = float(item["offset"]) / 10_000_000.0
+                            dur_s = float(item["duration"]) / 10_000_000.0
+                            word_text = str(item.get("text", "")).strip()
+                            if word_text:
+                                word_events.append((start_s, start_s + dur_s, word_text))
 
-            if _is_chunk_valid(mp3_path, text_chunk):
-                subprocess.run(
-                    [
-                        "ffmpeg",
-                        "-y",
-                        "-i",
-                        str(mp3_path),
-                        "-ar",
-                        "48000",
-                        "-ac",
-                        "2",
-                        "-c:a",
-                        "pcm_s16le",
-                        str(wav_path),
-                    ],
-                    capture_output=True,
-                    check=True,
-                )
-                actual_dur = probe_duration(wav_path)
-                cues = _group_words_to_cues(word_events, words_per_cue=words_per_cue)
-                if not cues:
-                    cues = [CaptionCue(start_sec=0.0, end_sec=actual_dur, text=text_chunk)]
-                return wav_path, cues, actual_dur
-        except Exception as exc:
-            logger.warning("edge-tts attempt %d/%d failed: %s", attempt + 1, retries, exc)
-        await asyncio.sleep(1.5 * (2**attempt))
+                if _is_chunk_valid(mp3_path, text_chunk):
+                    subprocess.run(
+                        [
+                            "ffmpeg",
+                            "-y",
+                            "-i",
+                            str(mp3_path),
+                            "-ar",
+                            "48000",
+                            "-ac",
+                            "2",
+                            "-c:a",
+                            "pcm_s16le",
+                            str(wav_path),
+                        ],
+                        capture_output=True,
+                        check=True,
+                    )
+                    actual_dur = probe_duration(wav_path)
+                    cues = _group_words_to_cues(word_events, words_per_cue=words_per_cue)
+                    if not cues:
+                        cues = _build_proportional_cues(text_chunk, actual_dur, words_per_cue=words_per_cue)
+                    return wav_path, cues, actual_dur, False
+            except Exception as exc:
+                msg = str(exc)
+                logger.warning("edge-tts attempt %d/%d failed: %s", attempt + 1, retries, msg[:160])
+                if "403" in msg or "WSServerHandshakeError" in msg:
+                    edge_blocked = True
+                    break
+            await asyncio.sleep(1.0 * (2**attempt))
 
     if _try_piper_fallback(text_chunk, wav_path):
+        norm_wav = wav_path.with_suffix(".norm.wav")
         subprocess.run(
             [
                 "ffmpeg",
@@ -171,14 +237,15 @@ async def _synthesize_chunk(
                 "2",
                 "-c:a",
                 "pcm_s16le",
-                str(wav_path.with_suffix(".norm.wav")),
+                str(norm_wav),
             ],
             capture_output=True,
             check=True,
         )
-        shutil.move(str(wav_path.with_suffix(".norm.wav")), str(wav_path))
+        shutil.move(str(norm_wav), str(wav_path))
         actual_dur = probe_duration(wav_path)
-        return wav_path, [CaptionCue(start_sec=0.0, end_sec=actual_dur, text=text_chunk)], actual_dur
+        cues = _build_proportional_cues(text_chunk, actual_dur, words_per_cue=words_per_cue)
+        return wav_path, cues, actual_dur, True
 
     raise RuntimeError(f"TTS failed permanently for chunk: {text_chunk[:80]}...")
 
@@ -264,7 +331,7 @@ async def synthesize_scenes(
     rate: str | None = None,
     words_per_cue: int = 6,
 ) -> tuple[list[SceneAudioResult], Path, Path]:
-    """Synthesize all scenes with chunking, WordBoundary timings, mastering, and SRT generation."""
+    """Synthesize all scenes with chunking, WordBoundary/Piper fallback, mastering, and SRT."""
     work_dir.mkdir(parents=True, exist_ok=True)
     voice_id = voice or get_env("TTS_VOICE", "en-IN-PrabhatNeural")
     rate_str = rate or get_env("TTS_RATE", "+4%")
@@ -276,6 +343,7 @@ async def synthesize_scenes(
 
     scene_results: list[SceneAudioResult] = []
     all_scene_wavs: list[Path] = []
+    skip_edge = False
 
     for scene in scenes:
         chunks = chunk_sentences(scene.narration, max_chars=750)
@@ -286,9 +354,17 @@ async def synthesize_scenes(
         for c_idx, chunk in enumerate(chunks, start=1):
             mp3_p = work_dir / f"s{scene.scene_id:02d}_c{c_idx:02d}.mp3"
             wav_p = work_dir / f"s{scene.scene_id:02d}_c{c_idx:02d}.wav"
-            wav_out, chunk_cues, chunk_dur = await _synthesize_chunk(
-                chunk, voice_id, rate_str, mp3_p, wav_p, words_per_cue=words_per_cue
+            wav_out, chunk_cues, chunk_dur, switched_piper = await _synthesize_chunk(
+                chunk,
+                voice_id,
+                rate_str,
+                mp3_p,
+                wav_p,
+                words_per_cue=words_per_cue,
+                skip_edge=skip_edge,
             )
+            if switched_piper:
+                skip_edge = True
             for c in chunk_cues:
                 scene_cues.append(
                     CaptionCue(
@@ -302,7 +378,8 @@ async def synthesize_scenes(
             if c_idx < len(chunks):
                 chunk_wavs.append(intra_silence)
                 scene_offset += 0.20
-            await asyncio.sleep(0.35)
+            if not skip_edge:
+                await asyncio.sleep(0.35)
 
         chunk_wavs.append(scene_gap)
         raw_scene_wav = work_dir / f"scene_{scene.scene_id:02d}_raw.wav"
