@@ -29,7 +29,7 @@ def _generate_with_retry(client: genai.Client, contents: str, schema: Any, tempe
     """Call Gemini v1beta structured JSON with backoff and automatic Flash -> Flash-Lite cascade."""
     primary = get_env("GEMINI_MODEL", "gemini-2.5-flash")
     model_cascade = []
-    for candidate in (primary, "gemini-2.5-flash-lite", "gemini-2.5-flash"):
+    for candidate in (primary, "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"):
         if candidate not in model_cascade:
             model_cascade.append(candidate)
 
