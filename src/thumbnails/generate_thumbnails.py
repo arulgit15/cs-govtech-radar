@@ -1,4 +1,4 @@
-"""Dynamic 5-Archetype High-CTR Thumbnail Engine (Playwright + Inline SVG, $0)."""
+"""Dynamic 5-Archetype High-CTR Thumbnail Engine with Official Org Logos & Topic Emblems."""
 
 from __future__ import annotations
 
@@ -6,7 +6,8 @@ import html
 import json
 import logging
 from pathlib import Path
-from typing import Literal
+import re
+from typing import Literal, Optional
 
 from google import genai
 from google.genai import types
@@ -15,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from src.config import get_env
 from src.models import VerifiedJob
+from src.thumbnails.logo_fetcher import fetch_org_logo_data_uri
 
 logger = logging.getLogger(__name__)
 
@@ -47,27 +49,29 @@ class ThumbnailBatch(BaseModel):
 
 
 SECTOR_SVGS = {
-    "space": '<svg viewBox="0 0 120 120" width="150" height="150"><circle cx="60" cy="60" r="52" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="8 6"/><path d="M60 18 L76 62 L60 54 L44 62 Z" fill="currentColor"/><circle cx="60" cy="78" r="7" fill="#F59E0B"/></svg>',
-    "cyber": '<svg viewBox="0 0 120 120" width="150" height="150"><path d="M60 14 L98 30 V60 C98 84 80 100 60 108 C40 100 22 84 22 60 V30 Z" fill="none" stroke="currentColor" stroke-width="5"/><path d="M44 60 L55 71 L78 48" fill="none" stroke="#10B981" stroke-width="7" stroke-linecap="round"/></svg>',
-    "bank": '<svg viewBox="0 0 120 120" width="150" height="150"><polygon points="60,16 104,38 16,38" fill="currentColor"/><rect x="26" y="44" width="12" height="44" fill="currentColor"/><rect x="54" y="44" width="12" height="44" fill="currentColor"/><rect x="82" y="44" width="12" height="44" fill="currentColor"/><rect x="16" y="92" width="88" height="10" fill="#F59E0B"/></svg>',
-    "tech": '<svg viewBox="0 0 120 120" width="150" height="150"><circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="60" cy="60" r="28" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 5"/><circle cx="60" cy="60" r="8" fill="#10B981"/><line x1="60" y1="60" x2="95" y2="32" stroke="#10B981" stroke-width="4"/></svg>',
+    "space": '<svg viewBox="0 0 120 120" width="140" height="140"><circle cx="60" cy="60" r="52" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="8 6"/><path d="M60 18 L76 62 L60 54 L44 62 Z" fill="currentColor"/><circle cx="60" cy="78" r="7" fill="#F59E0B"/></svg>',
+    "cyber": '<svg viewBox="0 0 120 120" width="140" height="140"><path d="M60 14 L98 30 V60 C98 84 80 100 60 108 C40 100 22 84 22 60 V30 Z" fill="none" stroke="currentColor" stroke-width="5"/><path d="M44 60 L55 71 L78 48" fill="none" stroke="#10B981" stroke-width="7" stroke-linecap="round"/></svg>',
+    "bank": '<svg viewBox="0 0 120 120" width="140" height="140"><polygon points="60,16 104,38 16,38" fill="currentColor"/><rect x="26" y="44" width="12" height="44" fill="currentColor"/><rect x="54" y="44" width="12" height="44" fill="currentColor"/><rect x="82" y="44" width="12" height="44" fill="currentColor"/><rect x="16" y="92" width="88" height="10" fill="#F59E0B"/></svg>',
+    "campus": '<svg viewBox="0 0 120 120" width="140" height="140"><polygon points="60,18 106,40 60,60 14,40" fill="currentColor"/><path d="M32 52 V82 C32 90 88 90 88 82 V52" fill="none" stroke="#F59E0B" stroke-width="5"/></svg>',
+    "tech": '<svg viewBox="0 0 120 120" width="140" height="140"><circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="60" cy="60" r="28" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 5"/><circle cx="60" cy="60" r="8" fill="#10B981"/><line x1="60" y1="60" x2="95" y2="32" stroke="#10B981" stroke-width="4"/></svg>',
 }
 
 
 def _pick_sector_svg(job: VerifiedJob) -> str:
     txt = f"{job.organization} {job.org_category}".lower()
-    if any(k in txt for k in ("isro", "space")):
+    if any(k in txt for k in ("isro", "space", "nrsc", "sac")):
         return SECTOR_SVGS["space"]
-    if any(k in txt for k in ("cert", "drdo", "cyber")):
+    if any(k in txt for k in ("cert", "drdo", "cyber", "defen")):
         return SECTOR_SVGS["cyber"]
-    if any(k in txt for k in ("bank", "ibps", "sbi", "rbi", "sebi")):
+    if any(k in txt for k in ("bank", "ibps", "sbi", "rbi", "sebi", "nabard")):
         return SECTOR_SVGS["bank"]
+    if any(k in txt for k in ("iit", "nit", "univ", "kvs", "nvs", "teaching")):
+        return SECTOR_SVGS["campus"]
     return SECTOR_SVGS["tech"]
 
 
 def _clean_org_badge(org_name: str) -> str:
     """Extract crisp acronym (e.g. 'NIC', 'ISRO') or clean short org label without mid-word cut."""
-    import re
     paren = re.search(r"\(([^)]+)\)", org_name)
     if paren and len(paren.group(1).strip()) <= 14:
         return paren.group(1).strip().upper()
@@ -83,7 +87,6 @@ def _clean_org_badge(org_name: str) -> str:
 
 def _clean_pay_badge(salary: str) -> str:
     """Extract clean pay level or numeric salary without slicing mid-number."""
-    import re
     lvl = re.search(r"(?:Pay\s+)?Level[-\s]?\d+", salary, re.IGNORECASE)
     if lvl:
         return lvl.group(0).upper()
@@ -146,7 +149,7 @@ def plan_thumbnail_variants(job: VerifiedJob) -> list[ThumbnailVariantSpec]:
         return _default_variants(job)
 
     try:
-        client = genai.Client(api_key=api_key)
+        client = genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1beta"))
         prompt = f"""
 Act as a high-CTR YouTube Thumbnail Art Director for Indian CS/IT students (@CSGovTechRadar).
 Design 3 VISUALLY DIFFERENT thumbnail concepts for this verified recruitment (NEVER repeat 2 identical archetypes):
@@ -155,6 +158,7 @@ Job: {job.organization} | {job.job_title} | Type: {job.recruitment_type} | Vacan
 RULES:
 - Pick 3 DIFFERENT archetypes from: DEGREE_MATRIX, HERO_STAMP, SPLIT_COMPARISON, CLAUSE_ZOOM, SECTOR_SCENE.
 - Max 2-4 words in hero_line_1 + hero_line_2. Never copy the video title.
+- Keep org_badge crisp (e.g. 'NIC', 'ISRO', 'IIT BOMBAY').
 - Never fake Permanent if Type is Contract/Project.
 - Choose rich high-contrast dark background hexes (#0B1120, #090D24, #0A1412, #160B0E) + vivid accent hexes (#10B981, #F59E0B, #38BDF8, #EF4444).
 """
@@ -168,7 +172,6 @@ RULES:
             ),
         )
         batch = ThumbnailBatch.model_validate_json(resp.text)
-        # Ensure 3 unique archetypes
         if len({v.archetype for v in batch.variants}) == 3:
             return batch.variants
     except Exception as exc:
@@ -176,10 +179,24 @@ RULES:
     return _default_variants(job)
 
 
-def build_thumbnail_html(spec: ThumbnailVariantSpec, job: VerifiedJob) -> str:
-    """Render one of 5 non-static 1280x720 thumbnail archetypes."""
+def build_thumbnail_html(
+    spec: ThumbnailVariantSpec,
+    job: VerifiedJob,
+    logo_data_uri: Optional[str] = None,
+) -> str:
+    """Render one of 5 non-static 1280x720 thumbnail archetypes with optional org logo emblem."""
     dm = job.degree_matrix
     svg_art = _pick_sector_svg(job)
+    logo_chip = (
+        f'<img class="org-logo-sm" src="{logo_data_uri}" alt="org" />'
+        if logo_data_uri
+        else f'<span class="org-svg-sm">{svg_art}</span>'
+    )
+    logo_hero = (
+        f'<div class="hero-logo-wrap"><img class="org-logo-lg" src="{logo_data_uri}" alt="org" /></div>'
+        if logo_data_uri
+        else f'<div class="svg-wrap">{svg_art}</div>'
+    )
 
     right_panel = ""
     if spec.archetype == "DEGREE_MATRIX":
@@ -196,11 +213,11 @@ def build_thumbnail_html(spec: ThumbnailVariantSpec, job: VerifiedJob) -> str:
         )
         right_panel = f'<div class="matrix-card">{row_html}</div>'
     elif spec.archetype == "HERO_STAMP":
-        right_panel = f'<div class="stamp-box"><div class="stamp">{html.escape(spec.status_pill)}</div><div class="svg-wrap">{svg_art}</div></div>'
+        right_panel = f'<div class="stamp-box"><div class="stamp">{html.escape(spec.status_pill)}</div>{logo_hero}</div>'
     elif spec.archetype == "SPLIT_COMPARISON":
         right_panel = (
             f'<div class="split-card">'
-            f'<div class="sp-top">PAY: {html.escape(job.salary[:22])}</div>'
+            f'<div class="sp-top">PAY: {html.escape(_clean_pay_badge(job.salary))}</div>'
             f'<div class="sp-bot">EXP: {"0 YRS" if job.fresher_eligible else "EXP REQ"}</div>'
             f"</div>"
         )
@@ -213,7 +230,7 @@ def build_thumbnail_html(spec: ThumbnailVariantSpec, job: VerifiedJob) -> str:
             f"</div>"
         )
     else:  # SECTOR_SCENE
-        right_panel = f'<div class="sector-card">{svg_art}<div class="sector-sub">{html.escape("FRESHER ELIGIBLE" if job.fresher_eligible else "EXP REQUIRED")}</div></div>'
+        right_panel = f'<div class="sector-card">{logo_hero}<div class="sector-sub">{html.escape("FRESHER ELIGIBLE" if job.fresher_eligible else "EXP REQUIRED")}</div></div>'
 
     return f"""<!DOCTYPE html>
 <html>
@@ -236,11 +253,16 @@ def build_thumbnail_html(spec: ThumbnailVariantSpec, job: VerifiedJob) -> str:
   .top {{ display: flex; gap: 16px; align-items: center; }}
   .org-pill {{
     background: #FFFFFF; color: #0B1120; font-size: 30px; font-weight: 900;
-    padding: 10px 26px; border-radius: 12px; letter-spacing: 0.03em;
+    padding: 8px 24px 8px 14px; border-radius: 14px; letter-spacing: 0.03em;
+    display: flex; align-items: center; gap: 14px;
   }}
+  .org-logo-sm {{
+    width: 44px; height: 44px; object-fit: contain; border-radius: 8px;
+  }}
+  .org-svg-sm svg {{ width: 38px; height: 38px; color: #0B1120; display: block; }}
   .status-pill {{
     background: {spec.accent_hex}; color: #0B1120; font-size: 28px; font-weight: 900;
-    padding: 10px 24px; border-radius: 12px;
+    padding: 12px 24px; border-radius: 14px;
   }}
   .mid {{
     display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 36px; align-items: center;
@@ -274,9 +296,14 @@ def build_thumbnail_html(spec: ThumbnailVariantSpec, job: VerifiedJob) -> str:
   .no {{ background: #EF4444; color: #FFFFFF; padding: 4px 16px; border-radius: 8px; }}
   .stamp-box {{ display: flex; flex-direction: column; align-items: center; gap: 18px; color: {spec.secondary_hex}; }}
   .stamp {{
-    font-size: 46px; font-weight: 900; border: 5px solid {spec.accent_hex};
+    font-size: 44px; font-weight: 900; border: 5px solid {spec.accent_hex};
     color: {spec.accent_hex}; padding: 10px 28px; border-radius: 14px; transform: rotate(-5deg);
   }}
+  .hero-logo-wrap {{
+    background: #FFFFFF; border-radius: 22px; padding: 18px;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.4);
+  }}
+  .org-logo-lg {{ width: 120px; height: 120px; object-fit: contain; display: block; }}
   .split-card {{ display: flex; flex-direction: column; gap: 22px; text-align: center; }}
   .sp-top {{ background: {spec.accent_hex}; color: #0B1120; padding: 22px; border-radius: 14px; font-size: 34px; font-weight: 900; }}
   .sp-bot {{ background: {spec.secondary_hex}; color: #FFFFFF; padding: 22px; border-radius: 14px; font-size: 34px; font-weight: 900; }}
@@ -293,7 +320,7 @@ def build_thumbnail_html(spec: ThumbnailVariantSpec, job: VerifiedJob) -> str:
 </head>
 <body>
   <div class="top">
-    <div class="org-pill">{html.escape(spec.org_badge)}</div>
+    <div class="org-pill">{logo_chip}<span>{html.escape(spec.org_badge)}</span></div>
     <div class="status-pill">{html.escape(spec.status_pill)}</div>
   </div>
   <div class="mid">
@@ -312,9 +339,10 @@ def build_thumbnail_html(spec: ThumbnailVariantSpec, job: VerifiedJob) -> str:
 
 
 async def generate_thumbnails_for_job(job: VerifiedJob, out_dir: Path) -> list[Path]:
-    """Generate 3 distinct 1280x720 high-CTR PNG thumbnails for a verified job."""
+    """Generate 3 distinct 1280x720 high-CTR PNG thumbnails with org logo/emblem."""
     out_dir.mkdir(parents=True, exist_ok=True)
     variants = plan_thumbnail_variants(job)
+    logo_uri = await fetch_org_logo_data_uri(job.organization, job.official_url)
     paths: list[Path] = []
 
     async with async_playwright() as pw:
@@ -323,7 +351,7 @@ async def generate_thumbnails_for_job(job: VerifiedJob, out_dir: Path) -> list[P
         page = await context.new_page()
 
         for idx, spec in enumerate(variants, start=1):
-            html_str = build_thumbnail_html(spec, job)
+            html_str = build_thumbnail_html(spec, job, logo_data_uri=logo_uri)
             await page.set_content(html_str, wait_until="load")
             out_png = out_dir / f"thumb_{idx}_{spec.archetype.lower()}.png"
             await page.screenshot(path=str(out_png), type="png")

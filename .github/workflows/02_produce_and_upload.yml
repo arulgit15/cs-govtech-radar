@@ -39,6 +39,7 @@ jobs:
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           TTS_VOICE: en-IN-PrabhatNeural
           TTS_RATE: "+4%"
+          DEFAULT_PRIVACY_STATUS: public
         run: python -m src.pipeline.produce_approved
 
       - name: Upload Rendered Media Artifacts (Preview Backup)

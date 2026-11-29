@@ -1,4 +1,4 @@
-"""Produce long-form MP4, Short MP4, 3 dynamic thumbnails, and upload private YouTube drafts."""
+"""Produce long-form MP4 (clean + native CC), Short MP4 (WordBoundary captions), 3 logo thumbnails, and auto-publish."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from pathlib import Path
 
 from src.ai.gemini_pipeline import generate_video_package
 from src.audio.tts_engine import synthesize_scenes
-from src.config import OUTPUT_DIR
+from src.config import OUTPUT_DIR, get_env
 from src.integrations.sheets_client import SheetsClient
-from src.integrations.youtube_uploader import upload_private_draft
+from src.integrations.youtube_uploader import upload_video
 from src.models import VerifiedJob
 from src.thumbnails.generate_thumbnails import generate_thumbnails_for_job
 from src.video.scene_renderer import render_scenes_to_png
@@ -26,21 +26,25 @@ async def produce_job_assets(
     mode: str = "APPROVED_LONG",
     upload_to_youtube: bool = True,
 ) -> dict:
-    """Build complete audio, video, Short, 3 thumbnails, and metadata for one VerifiedJob."""
+    """Build complete audio, video, Short, 3 logo thumbnails, and publish per DEFAULT_PRIVACY_STATUS."""
     job_dir = OUTPUT_DIR / job.job_id
     job_dir.mkdir(parents=True, exist_ok=True)
 
     pkg = generate_video_package(job)
     (job_dir / "video_package.json").write_text(pkg.model_dump_json(indent=2), encoding="utf-8")
 
-    # 1. Generate 3 distinct 1280x720 thumbnails
+    # 1. Generate 3 distinct 1280x720 thumbnails with official org logo/emblem
     thumb_paths = await generate_thumbnails_for_job(job, job_dir / "thumbnails")
 
     long_mp4: Path | None = None
+    long_srt: Path | None = None
     if mode == "APPROVED_LONG":
         long_audio_dir = job_dir / "audio_long"
-        long_scene_auds, long_wav, long_srt = await synthesize_scenes(pkg.long_scenes, long_audio_dir)
+        long_scene_auds, long_wav, long_srt = await synthesize_scenes(
+            pkg.long_scenes, long_audio_dir, words_per_cue=8
+        )
         long_pngs = await render_scenes_to_png(pkg.long_scenes, job, job_dir / "frames_long", is_short=False)
+        # Keep 16:9 visuals unobstructed; upload SRT as native YouTube Closed Captions
         long_mp4 = compose_video(
             scene_pngs=long_pngs,
             scene_audios=long_scene_auds,
@@ -49,11 +53,14 @@ async def produce_job_assets(
             out_mp4=job_dir / f"{job.job_id}_long.mp4",
             work_dir=job_dir / "compose_long",
             is_short=False,
+            burn_subtitles=False,
         )
 
-    # 2. Always produce companion 9:16 Short for discovery funnel
+    # 2. Companion 9:16 Short with millisecond-synced 4-word WordBoundary captions
     short_audio_dir = job_dir / "audio_short"
-    short_scene_auds, short_wav, short_srt = await synthesize_scenes(pkg.short_scenes, short_audio_dir)
+    short_scene_auds, short_wav, short_srt = await synthesize_scenes(
+        pkg.short_scenes, short_audio_dir, words_per_cue=4
+    )
     short_pngs = await render_scenes_to_png(pkg.short_scenes, job, job_dir / "frames_short", is_short=True)
     short_mp4 = compose_video(
         scene_pngs=short_pngs,
@@ -63,31 +70,46 @@ async def produce_job_assets(
         out_mp4=job_dir / f"{job.job_id}_short.mp4",
         work_dir=job_dir / "compose_short",
         is_short=True,
+        burn_subtitles=True,
     )
 
     long_url = ""
     short_url = ""
     upload_status = "Rendered_Local"
+    target_privacy = get_env("DEFAULT_PRIVACY_STATUS", "public")
 
     if upload_to_youtube:
         try:
+            actual_states: list[str] = []
             if long_mp4 and long_mp4.exists():
-                long_url = upload_private_draft(
+                long_url, st_long = upload_video(
                     video_path=long_mp4,
                     title=pkg.recommended_title,
                     description=pkg.description,
                     tags=pkg.hashtags,
                     thumbnail_path=thumb_paths[0] if thumb_paths else None,
+                    srt_path=long_srt,
+                    privacy_status=target_privacy,
                 )
+                actual_states.append(st_long)
             short_title = f"{job.organization.split('(')[0].strip()}: {job.job_title} #Shorts"
-            short_url = upload_private_draft(
+            short_url, st_short = upload_video(
                 video_path=short_mp4,
                 title=short_title[:95],
                 description=pkg.description,
                 tags=pkg.hashtags + ["Shorts"],
                 thumbnail_path=None,
+                srt_path=short_srt,
+                privacy_status=target_privacy,
             )
-            upload_status = "Draft_Private"
+            actual_states.append(st_short)
+
+            if all(s == "public" for s in actual_states):
+                upload_status = "Published_Public"
+            elif target_privacy == "public" and any(s == "private" for s in actual_states):
+                upload_status = "Uploaded_Private_Audit_Required"
+            else:
+                upload_status = f"Uploaded_{actual_states[0].title()}"
         except Exception as exc:
             logger.warning("YouTube upload skipped/failed (%s); outputs saved locally.", exc)
 

@@ -67,7 +67,7 @@ def main() -> None:
             "YOUTUBE_REFRESH_TOKEN": refresh_token,
         },
     )
-    print("SUCCESS: Saved OAuth credentials (YouTube + Google Sheets) directly into .env")
+    print("SUCCESS: Saved OAuth credentials (YouTube + Captions + Google Sheets) directly into .env")
 
 
 if __name__ == "__main__":

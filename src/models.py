@@ -92,6 +92,14 @@ class SceneSpec(BaseModel):
     highlight_badge: str = ""
 
 
+class ThumbnailConceptItem(BaseModel):
+    """Typed thumbnail concept entry (Gemini Developer API forbids untyped dict schemas)."""
+
+    archetype: str
+    hero_text: str
+    sub_badge: str
+
+
 class VideoPackage(BaseModel):
     """Complete 12-asset output generated from one VerifiedJob."""
 
@@ -105,4 +113,4 @@ class VideoPackage(BaseModel):
     community_post: str
     long_scenes: list[SceneSpec]
     short_scenes: list[SceneSpec]
-    thumbnail_concepts: list[dict]
+    thumbnail_concepts: list[ThumbnailConceptItem]

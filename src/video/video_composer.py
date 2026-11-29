@@ -91,11 +91,12 @@ def compose_video(
     if burn_subtitles and srt_path.exists() and srt_path.stat().st_size > 0:
         # Escape colons/backslashes for FFmpeg libass filter on Windows & Linux
         escaped_srt = srt_path.resolve().as_posix().replace(":", "\\:")
-        margin_v = 260 if is_short else 52
-        font_size = 18 if is_short else 16
+        margin_v = 340 if is_short else 72
+        font_size = 15 if is_short else 14
         style = (
-            f"FontName=DejaVu Sans,FontSize={font_size},PrimaryColour=&H00FFFFFF,"
-            f"BackColour=&H990B1120,BorderStyle=4,Outline=0,Shadow=0,MarginV={margin_v}"
+            f"FontName=DejaVu Sans,Bold=1,FontSize={font_size},PrimaryColour=&H00FFFFFF,"
+            f"OutlineColour=&H000B1120,BackColour=&HCC0B1120,BorderStyle=4,Outline=1,Shadow=0,"
+            f"Alignment=2,MarginL=48,MarginR=48,MarginV={margin_v}"
         )
         cmd.extend(["-vf", f"subtitles='{escaped_srt}':force_style='{style}'"])
         cmd.extend(["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"])

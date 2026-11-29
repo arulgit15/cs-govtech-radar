@@ -1,9 +1,9 @@
-"""6-Layer Zero-Break Long-Form Voiceover Engine (edge-tts + Piper CPU fallback + FFmpeg)."""
+"""6-Layer Zero-Break Long-Form Voiceover Engine (edge-tts WordBoundary + Piper fallback + FFmpeg)."""
 
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import logging
 from pathlib import Path
 import shutil
@@ -20,6 +20,15 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass
+class CaptionCue:
+    """Exact millisecond-aligned subtitle phrase."""
+
+    start_sec: float
+    end_sec: float
+    text: str
+
+
+@dataclass
 class SceneAudioResult:
     """Synthesized and mastered audio metadata for a single visual scene."""
 
@@ -27,6 +36,7 @@ class SceneAudioResult:
     wav_path: Path
     duration_sec: float
     subtitle_text: str
+    cues: list[CaptionCue] = field(default_factory=list)
 
 
 def probe_duration(media_path: Path) -> float:
@@ -80,6 +90,21 @@ def _try_piper_fallback(text_chunk: str, out_wav: Path) -> bool:
         return False
 
 
+def _group_words_to_cues(word_events: list[tuple[float, float, str]], words_per_cue: int = 5) -> list[CaptionCue]:
+    """Group exact WordBoundary timestamps into crisp readable subtitle phrases."""
+    cues: list[CaptionCue] = []
+    for idx in range(0, len(word_events), words_per_cue):
+        batch = word_events[idx : idx + words_per_cue]
+        if not batch:
+            continue
+        start_s = batch[0][0]
+        end_s = max(start_s + 0.25, batch[-1][1])
+        phrase = " ".join(w[2] for w in batch).strip()
+        if phrase:
+            cues.append(CaptionCue(start_sec=start_s, end_sec=end_s, text=phrase))
+    return cues
+
+
 async def _synthesize_chunk(
     text_chunk: str,
     voice: str,
@@ -87,12 +112,25 @@ async def _synthesize_chunk(
     mp3_path: Path,
     wav_path: Path,
     retries: int = 3,
-) -> Path:
-    """Synthesize one sentence-safe chunk with paced retries and PCM WAV decode."""
+    words_per_cue: int = 5,
+) -> tuple[Path, list[CaptionCue], float]:
+    """Synthesize one sentence-safe chunk via stream() capturing exact WordBoundary timings."""
     for attempt in range(retries):
         try:
-            comm = edge_tts.Communicate(text=text_chunk, voice=voice, rate=rate)
-            await comm.save(str(mp3_path))
+            comm = edge_tts.Communicate(text=text_chunk, voice=voice, rate=rate, boundary="WordBoundary")
+            word_events: list[tuple[float, float, str]] = []
+            with mp3_path.open("wb") as audio_fh:
+                async for item in comm.stream():
+                    itype = item.get("type")
+                    if itype == "audio":
+                        audio_fh.write(item["data"])
+                    elif itype == "WordBoundary":
+                        start_s = float(item["offset"]) / 10_000_000.0
+                        dur_s = float(item["duration"]) / 10_000_000.0
+                        word_text = str(item.get("text", "")).strip()
+                        if word_text:
+                            word_events.append((start_s, start_s + dur_s, word_text))
+
             if _is_chunk_valid(mp3_path, text_chunk):
                 subprocess.run(
                     [
@@ -111,7 +149,11 @@ async def _synthesize_chunk(
                     capture_output=True,
                     check=True,
                 )
-                return wav_path
+                actual_dur = probe_duration(wav_path)
+                cues = _group_words_to_cues(word_events, words_per_cue=words_per_cue)
+                if not cues:
+                    cues = [CaptionCue(start_sec=0.0, end_sec=actual_dur, text=text_chunk)]
+                return wav_path, cues, actual_dur
         except Exception as exc:
             logger.warning("edge-tts attempt %d/%d failed: %s", attempt + 1, retries, exc)
         await asyncio.sleep(1.5 * (2**attempt))
@@ -135,7 +177,8 @@ async def _synthesize_chunk(
             check=True,
         )
         shutil.move(str(wav_path.with_suffix(".norm.wav")), str(wav_path))
-        return wav_path
+        actual_dur = probe_duration(wav_path)
+        return wav_path, [CaptionCue(start_sec=0.0, end_sec=actual_dur, text=text_chunk)], actual_dur
 
     raise RuntimeError(f"TTS failed permanently for chunk: {text_chunk[:80]}...")
 
@@ -186,7 +229,7 @@ def _concat_wavs(wav_files: list[Path], out_wav: Path, work_dir: Path) -> None:
 
 
 def _format_srt_ts(seconds: float) -> str:
-    ms = int(round(seconds * 1000))
+    ms = max(0, int(round(seconds * 1000)))
     hrs, rem = divmod(ms, 3_600_000)
     mins, rem = divmod(rem, 60_000)
     secs, millis = divmod(rem, 1000)
@@ -194,27 +237,22 @@ def _format_srt_ts(seconds: float) -> str:
 
 
 def build_srt_from_scenes(scene_results: list[SceneAudioResult], out_srt: Path) -> Path:
-    """Generate clean, time-locked SRT captions across all scenes."""
+    """Generate millisecond-accurate SRT captions from captured WordBoundary cues."""
     entries: list[str] = []
     cursor = 0.0
     idx = 1
     for sr in scene_results:
-        sentences = chunk_sentences(sr.subtitle_text, max_chars=95)
-        if not sentences:
-            cursor += sr.duration_sec
-            continue
-        total_chars = sum(len(s) for s in sentences) or 1
-        scene_end = cursor + sr.duration_sec
-        local_start = cursor
-        for s_idx, line in enumerate(sentences):
-            share = (len(line) / total_chars) * sr.duration_sec
-            local_end = scene_end if s_idx == len(sentences) - 1 else min(scene_end, local_start + share)
-            entries.append(
-                f"{idx}\n{_format_srt_ts(local_start)} --> {_format_srt_ts(local_end)}\n{line}\n"
-            )
-            idx += 1
-            local_start = local_end
-        cursor = scene_end
+        if sr.cues:
+            for cue in sr.cues:
+                start_abs = cursor + cue.start_sec
+                end_abs = min(cursor + sr.duration_sec, cursor + cue.end_sec)
+                if end_abs <= start_abs:
+                    end_abs = start_abs + 0.25
+                entries.append(
+                    f"{idx}\n{_format_srt_ts(start_abs)} --> {_format_srt_ts(end_abs)}\n{cue.text}\n"
+                )
+                idx += 1
+        cursor += sr.duration_sec
     out_srt.write_text("\n".join(entries), encoding="utf-8")
     return out_srt
 
@@ -224,8 +262,9 @@ async def synthesize_scenes(
     work_dir: Path,
     voice: str | None = None,
     rate: str | None = None,
+    words_per_cue: int = 6,
 ) -> tuple[list[SceneAudioResult], Path, Path]:
-    """Synthesize all scenes with chunking, verification, mastering, and SRT generation."""
+    """Synthesize all scenes with chunking, WordBoundary timings, mastering, and SRT generation."""
     work_dir.mkdir(parents=True, exist_ok=True)
     voice_id = voice or get_env("TTS_VOICE", "en-IN-PrabhatNeural")
     rate_str = rate or get_env("TTS_RATE", "+4%")
@@ -241,21 +280,35 @@ async def synthesize_scenes(
     for scene in scenes:
         chunks = chunk_sentences(scene.narration, max_chars=750)
         chunk_wavs: list[Path] = []
+        scene_cues: list[CaptionCue] = []
+        scene_offset = 0.0
+
         for c_idx, chunk in enumerate(chunks, start=1):
             mp3_p = work_dir / f"s{scene.scene_id:02d}_c{c_idx:02d}.mp3"
             wav_p = work_dir / f"s{scene.scene_id:02d}_c{c_idx:02d}.wav"
-            await _synthesize_chunk(chunk, voice_id, rate_str, mp3_p, wav_p)
-            chunk_wavs.append(wav_p)
+            wav_out, chunk_cues, chunk_dur = await _synthesize_chunk(
+                chunk, voice_id, rate_str, mp3_p, wav_p, words_per_cue=words_per_cue
+            )
+            for c in chunk_cues:
+                scene_cues.append(
+                    CaptionCue(
+                        start_sec=scene_offset + c.start_sec,
+                        end_sec=scene_offset + c.end_sec,
+                        text=c.text,
+                    )
+                )
+            chunk_wavs.append(wav_out)
+            scene_offset += chunk_dur
             if c_idx < len(chunks):
                 chunk_wavs.append(intra_silence)
-            await asyncio.sleep(0.4)
+                scene_offset += 0.20
+            await asyncio.sleep(0.35)
 
         chunk_wavs.append(scene_gap)
         raw_scene_wav = work_dir / f"scene_{scene.scene_id:02d}_raw.wav"
         master_scene_wav = work_dir / f"scene_{scene.scene_id:02d}.wav"
         _concat_wavs(chunk_wavs, raw_scene_wav, work_dir)
 
-        # Broadcast mastering per scene keeps exact loudness consistency
         subprocess.run(
             [
                 "ffmpeg",
@@ -282,6 +335,7 @@ async def synthesize_scenes(
                 wav_path=master_scene_wav,
                 duration_sec=dur,
                 subtitle_text=scene.narration,
+                cues=scene_cues,
             )
         )
         all_scene_wavs.append(master_scene_wav)

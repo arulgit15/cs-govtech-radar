@@ -1,6 +1,7 @@
 """Tests for Indian-English TTS normalizer and sentence-safe chunker."""
 
 from src.audio.text_normalizer import chunk_sentences, normalize_for_tts
+from src.audio.tts_engine import _group_words_to_cues
 
 
 def test_normalize_indian_currency_and_degrees():
@@ -21,3 +22,13 @@ def test_chunk_sentences_respects_max_chars_without_cutting_words():
     for c in chunks:
         assert len(c) <= 250
         assert c.endswith(".")
+
+
+def test_group_words_to_cues_preserves_millisecond_boundaries():
+    words = [(0.1, 0.4, "NIC"), (0.4, 0.7, "is"), (0.7, 1.0, "hiring"), (1.0, 1.4, "now"), (1.4, 1.8, "online")]
+    cues = _group_words_to_cues(words, words_per_cue=3)
+    assert len(cues) == 2
+    assert cues[0].start_sec == 0.1
+    assert cues[0].end_sec == 1.0
+    assert cues[0].text == "NIC is hiring"
+    assert cues[1].text == "now online"

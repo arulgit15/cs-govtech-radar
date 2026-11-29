@@ -12,7 +12,7 @@ from google import genai
 from google.genai import types
 
 from src.config import get_env
-from src.models import DegreeMatrix, SceneSpec, VerifiedJob, VideoPackage
+from src.models import DegreeMatrix, SceneSpec, ThumbnailConceptItem, VerifiedJob, VideoPackage
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +21,7 @@ def _get_client() -> Optional[genai.Client]:
     api_key = get_env("GEMINI_API_KEY")
     if not api_key or api_key == "your_gemini_api_key_here":
         return None
-    return genai.Client(api_key=api_key)
+    return genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1beta"))
 
 
 def _slugify_id(org_name: str, advt_no: str) -> str:
@@ -259,9 +259,9 @@ def build_deterministic_video_package(job: VerifiedJob) -> VideoPackage:
     )
 
     concepts = [
-        {"archetype": "DEGREE_MATRIX", "hero_text": "CS / IT ELIGIBILITY", "sub_badge": f"{nature_badge}"},
-        {"archetype": "HERO_STAMP", "hero_text": gate_badge, "sub_badge": job.organization[:18]},
-        {"archetype": "SECTOR_SCENE", "hero_text": job.salary[:20], "sub_badge": f"{job.vacancy_count} POSTS"},
+        ThumbnailConceptItem(archetype="DEGREE_MATRIX", hero_text="CS / IT ELIGIBILITY", sub_badge=nature_badge),
+        ThumbnailConceptItem(archetype="HERO_STAMP", hero_text=gate_badge, sub_badge=job.organization[:18]),
+        ThumbnailConceptItem(archetype="SECTOR_SCENE", hero_text=job.salary[:20], sub_badge=f"{job.vacancy_count} POSTS"),
     ]
 
     return VideoPackage(

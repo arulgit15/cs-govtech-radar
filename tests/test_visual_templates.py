@@ -42,6 +42,7 @@ def test_three_unique_thumbnail_archetypes_generated():
     assert len(variants) == 3
     assert len({v.archetype for v in variants}) == 3
     for v in variants:
-        thumb_html = build_thumbnail_html(v, job)
+        thumb_html = build_thumbnail_html(v, job, logo_data_uri="data:image/png;base64,iVBORw0KGgo=")
         assert "width: 1280px; height: 720px;" in thumb_html
         assert "CS GOVTECH RADAR" in thumb_html
+        assert "data:image/png;base64," in thumb_html

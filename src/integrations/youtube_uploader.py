@@ -1,4 +1,4 @@
-"""YouTube Data API v3 OAuth 2.0 private draft uploader & stats fetcher."""
+"""YouTube Data API v3 OAuth 2.0 uploader (auto-public + native SRT CC + analytics)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from typing import Any, Optional
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
+from src.config import get_env
 from src.integrations.google_oauth import get_google_oauth_credentials
 
 logger = logging.getLogger(__name__)
@@ -23,18 +24,47 @@ def get_youtube_service() -> Optional[Any]:
     return build("youtube", "v3", credentials=creds)
 
 
-def upload_private_draft(
+def upload_caption_track(yt: Any, video_id: str, srt_path: Path, language: str = "en-IN") -> bool:
+    """Upload native YouTube Closed Captions (.srt) when youtube.force-ssl scope is granted."""
+    if not srt_path or not srt_path.exists() or srt_path.stat().st_size == 0:
+        return False
+    try:
+        yt.captions().insert(
+            part="snippet",
+            body={
+                "snippet": {
+                    "videoId": video_id,
+                    "language": language,
+                    "name": "English (India)",
+                    "isDraft": False,
+                }
+            },
+            media_body=MediaFileUpload(str(srt_path), mimetype="application/octet-stream"),
+        ).execute()
+        return True
+    except Exception as exc:
+        logger.warning("Native SRT caption upload skipped (re-run setup_youtube_oauth if scope missing): %s", exc)
+        return False
+
+
+def upload_video(
     video_path: Path,
     title: str,
     description: str,
     tags: list[str],
     thumbnail_path: Optional[Path] = None,
+    srt_path: Optional[Path] = None,
+    privacy_status: Optional[str] = None,
     category_id: str = "27",  # 27 = Education
-) -> str:
-    """Upload MP4 as a private draft (safe for unverified API projects) and attach thumbnail."""
+) -> tuple[str, str]:
+    """Upload MP4, attach thumbnail + optional native SRT CC, and return (url, actual_privacy)."""
     yt = get_youtube_service()
     if not yt:
         raise RuntimeError("YouTube OAuth service unavailable. Run setup_youtube_oauth.py first.")
+
+    target_privacy = (privacy_status or get_env("DEFAULT_PRIVACY_STATUS", "public")).lower()
+    if target_privacy not in ("public", "private", "unlisted"):
+        target_privacy = "public"
 
     body = {
         "snippet": {
@@ -46,7 +76,7 @@ def upload_private_draft(
             "defaultAudioLanguage": "en-IN",
         },
         "status": {
-            "privacyStatus": "private",
+            "privacyStatus": target_privacy,
             "selfDeclaredMadeForKids": False,
         },
     }
@@ -59,13 +89,39 @@ def upload_private_draft(
         _, response = request.next_chunk()
 
     video_id = response["id"]
+    actual_privacy = response.get("status", {}).get("privacyStatus", target_privacy)
+
     if thumbnail_path and thumbnail_path.exists():
         yt.thumbnails().set(
             videoId=video_id,
             media_body=MediaFileUpload(str(thumbnail_path)),
         ).execute()
 
-    return f"https://youtu.be/{video_id}"
+    if srt_path:
+        upload_caption_track(yt, video_id, srt_path)
+
+    return f"https://youtu.be/{video_id}", actual_privacy
+
+
+def upload_private_draft(
+    video_path: Path,
+    title: str,
+    description: str,
+    tags: list[str],
+    thumbnail_path: Optional[Path] = None,
+    category_id: str = "27",
+) -> str:
+    """Backward-compatible wrapper returning URL."""
+    url, _ = upload_video(
+        video_path=video_path,
+        title=title,
+        description=description,
+        tags=tags,
+        thumbnail_path=thumbnail_path,
+        privacy_status="private",
+        category_id=category_id,
+    )
+    return url
 
 
 def fetch_recent_video_stats(max_results: int = 15) -> list[dict[str, Any]]:
