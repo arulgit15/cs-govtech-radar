@@ -1,0 +1,23 @@
+{
+  "weights": {
+    "cs_relevance": 1.5,
+    "vacancy_count": 1.0,
+    "fresher_eligibility": 1.2,
+    "degree_inclusiveness": 1.0,
+    "salary_attractiveness": 0.8,
+    "org_reputation": 0.8,
+    "permanent_vs_contract": 1.0,
+    "deadline_urgency": 0.6,
+    "audience_demand": 0.7,
+    "search_potential": 0.6,
+    "low_competition": 0.4,
+    "uniqueness": 0.4
+  },
+  "thresholds": {
+    "min_source_confidence": 75,
+    "immediate_long": 90,
+    "high_priority_long": 75,
+    "standard_short_roundup": 60,
+    "min_days_for_long_video": 3
+  }
+}

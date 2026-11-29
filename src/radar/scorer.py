@@ -1,0 +1,158 @@
+"""Customizable 0-100 Opportunity Score engine for CS/IT recruitments."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+import re
+from typing import Tuple
+
+from src.config import load_scoring_config
+from src.models import VerifiedJob
+
+
+def parse_days_remaining(deadline_str: str, today: date | None = None) -> int:
+    """Parse ISO or DD-MM-YYYY date strings and return days remaining."""
+    if not deadline_str:
+        return 7
+    ref = today or date.today()
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%d.%m.%Y"):
+        try:
+            dt = datetime.strptime(deadline_str.strip()[:10], fmt).date()
+            return (dt - ref).days
+        except ValueError:
+            continue
+    return 7
+
+
+def _extract_first_int(text: str) -> int:
+    match = re.search(r"\d+", text.replace(",", ""))
+    return int(match.group(0)) if match else 0
+
+
+def _score_vacancies(vacancy_count: str) -> float:
+    n = _extract_first_int(vacancy_count)
+    if n >= 100:
+        return 10.0
+    if n >= 30:
+        return 8.0
+    if n >= 10:
+        return 6.0
+    if n >= 3:
+        return 4.0
+    return 2.0
+
+
+def _score_degree_inclusiveness(job: VerifiedJob) -> float:
+    m = job.degree_matrix
+    eligible_count = sum(
+        1
+        for flag in (
+            m.btech_cse,
+            m.btech_it,
+            m.mca,
+            m.msc_cs_it,
+            m.bca,
+            m.bsc_cs_it,
+            m.diploma_cs,
+        )
+        if flag == "Yes"
+    )
+    if eligible_count >= 5:
+        return 10.0
+    if eligible_count >= 3:
+        return 7.5
+    if eligible_count >= 1:
+        return 5.0
+    return 2.0
+
+
+def _score_cs_relevance(job: VerifiedJob) -> float:
+    title = f"{job.job_title} {job.degree_matrix.equivalence_quote}".lower()
+    if any(k in title for k in ("computer", "cse", "software", "it officer", "programmer", "cyber", "scientist-b", "system analyst")):
+        return 10.0
+    if any(k in title for k in ("technical assistant", "data", "network", "erp", "electronics")):
+        return 7.0
+    return 4.0
+
+
+def _score_org_reputation(job: VerifiedJob) -> float:
+    org = job.organization.lower()
+    if any(k in org for k in ("isro", "drdo", "nic", "barc", "rbi", "sebi", "ongc", "iocl", "ntpc", "pgcil", "iit", "cert-in")):
+        return 10.0
+    if any(k in org for k in ("ibps", "sbi", "nit", "csir", "cdac", "cris", "railtel", "bel", "bis", "upsc")):
+        return 7.5
+    return 5.0
+
+
+def _score_permanent(job: VerifiedJob) -> float:
+    mapping = {
+        "Permanent": 10.0,
+        "Probation-Perm": 8.0,
+        "Project": 4.0,
+        "Contract": 3.0,
+        "Apprenticeship": 3.0,
+        "Deputation": 2.0,
+        "Unknown": 4.0,
+    }
+    return mapping.get(job.recruitment_type, 4.0)
+
+
+def _score_salary(salary: str) -> float:
+    s = salary.lower()
+    if any(k in s for k in ("level-10", "level 10", "56,100", "56100", "e2", "e-2", "grade a", "grade b")):
+        return 10.0
+    if any(k in s for k in ("level-7", "level 7", "level-6", "level 6", "35,400", "44,900")):
+        return 7.5
+    amt = _extract_first_int(salary)
+    if amt >= 75000:
+        return 9.0
+    if amt >= 45000:
+        return 6.5
+    if amt >= 25000:
+        return 4.0
+    return 5.0
+
+
+def score_opportunity(job: VerifiedJob, today: date | None = None) -> Tuple[float, int, str]:
+    """Return (cs_relevance_points, opportunity_score_0_100, video_priority)."""
+    cfg = load_scoring_config()
+    w = cfg["weights"]
+    th = cfg["thresholds"]
+
+    days_left = parse_days_remaining(job.deadline, today=today)
+    urgency = 10.0 if days_left >= 14 else (7.0 if days_left >= 7 else (4.0 if days_left >= 3 else 0.0))
+
+    cs_sub = _score_cs_relevance(job)
+    sub_scores = {
+        "cs_relevance": cs_sub,
+        "vacancy_count": _score_vacancies(job.vacancy_count),
+        "fresher_eligibility": 10.0 if job.fresher_eligible else 3.5,
+        "degree_inclusiveness": _score_degree_inclusiveness(job),
+        "salary_attractiveness": _score_salary(job.salary),
+        "org_reputation": _score_org_reputation(job),
+        "permanent_vs_contract": _score_permanent(job),
+        "deadline_urgency": urgency,
+        "audience_demand": 9.0 if (not job.gate_required and job.fresher_eligible) else 6.5,
+        "search_potential": 9.0 if _score_org_reputation(job) >= 7.5 else 6.0,
+        "low_competition": 9.0 if "university" in job.org_category.lower() or "iit" in job.org_category.lower() else 6.0,
+        "uniqueness": 8.5 if job.degree_matrix.bca == "Yes" or not job.gate_required else 5.5,
+    }
+
+    total = round(sum(w[k] * sub_scores[k] for k in w))
+    total = max(0, min(100, total))
+    cs_points = round(w["cs_relevance"] * cs_sub, 1)
+
+    if job.source_confidence_score < th["min_source_confidence"] or days_left < 0:
+        priority = "Blocked_Verify"
+    elif days_left < th["min_days_for_long_video"]:
+        priority = "Short_Only" if total >= th["standard_short_roundup"] else "Skip"
+    elif total >= th["immediate_long"]:
+        priority = "Immediate"
+    elif total >= th["high_priority_long"]:
+        priority = "High"
+    elif total >= th["standard_short_roundup"]:
+        priority = "Standard"
+    else:
+        priority = "Roundup_Only"
+
+    return cs_points, total, priority

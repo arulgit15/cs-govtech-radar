@@ -1,0 +1,26 @@
+# Secrets & local credentials (NEVER commit)
+.env
+client_secret.json
+service_account.json
+token.json
+*.pem
+*.key
+
+# Python & caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Generated media & temp artifacts
+output/
+tmp/
+*.mp4
+*.mp3
+*.wav
+*.png
+*.srt
+*.vtt
+*.pdf
+!tests/fixtures/*.pdf

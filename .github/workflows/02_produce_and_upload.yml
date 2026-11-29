@@ -1,0 +1,55 @@
+name: 02 Produce & Upload Approved Videos
+
+on:
+  schedule:
+    - cron: "30 */2 * * *"  # Check Google Sheet every 2 hours for APPROVED_LONG / APPROVED_SHORT
+  workflow_dispatch:
+
+jobs:
+  produce-and-upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install FFmpeg & Fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+
+      - name: Install Python dependencies & Playwright Chromium
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          playwright install chromium --with-deps
+
+      - name: Render & Upload Approved Queue
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-2.5-flash
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          TTS_VOICE: en-IN-PrabhatNeural
+          TTS_RATE: "+4%"
+        run: python -m src.pipeline.produce_approved
+
+      - name: Upload Rendered Media Artifacts (Preview Backup)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-videos-and-thumbnails
+          path: |
+            output/*/*_long.mp4
+            output/*/*_short.mp4
+            output/*/thumbnails/*.png
+            output/*/video_package.json
+          retention-days: 7
+          if-no-files-found: ignore
