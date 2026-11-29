@@ -15,6 +15,7 @@ venv/
 
 # Generated media & temp artifacts
 output/
+assets/logos/*.png
 tmp/
 *.mp4
 *.mp3

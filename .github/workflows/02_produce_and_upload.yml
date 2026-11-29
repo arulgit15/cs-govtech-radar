@@ -28,6 +28,14 @@ jobs:
           pip install -r requirements.txt
           playwright install chromium --with-deps
 
+      - name: Cache Official Organization Logos
+        uses: actions/cache@v4
+        with:
+          path: assets/logos
+          key: org-logos-v2-${{ hashFiles('config/org_master_seed.json') }}
+          restore-keys: |
+            org-logos-v2-
+
       - name: Render & Upload Approved Queue
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

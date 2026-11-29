@@ -1,4 +1,4 @@
-"""Dynamic 5-Archetype High-CTR Thumbnail Engine with Official Org Logos & Topic Emblems."""
+"""Dynamic 5-Archetype Textured High-CTR Thumbnail Engine with Prominent Org Logos."""
 
 from __future__ import annotations
 
@@ -56,6 +56,38 @@ SECTOR_SVGS = {
     "tech": '<svg viewBox="0 0 120 120" width="140" height="140"><circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="60" cy="60" r="28" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 5"/><circle cx="60" cy="60" r="8" fill="#10B981"/><line x1="60" y1="60" x2="95" y2="32" stroke="#10B981" stroke-width="4"/></svg>',
 }
 
+TEXTURE_CSS = {
+    "DEGREE_MATRIX": (
+        "background-image: radial-gradient(rgba(16,185,129,0.22) 1.5px, transparent 1.5px), "
+        "linear-gradient(125deg, rgba(59,130,246,0.16) 0%, transparent 55%); "
+        "background-size: 26px 26px, 100% 100%;"
+    ),
+    "HERO_STAMP": (
+        "background-image: repeating-linear-gradient(-45deg, rgba(245,158,11,0.08) 0px, "
+        "rgba(245,158,11,0.08) 14px, transparent 14px, transparent 34px), "
+        "radial-gradient(circle at 78% 50%, rgba(56,189,248,0.22), transparent 55%);"
+    ),
+    "SPLIT_COMPARISON": (
+        "background-image: linear-gradient(112deg, rgba(16,185,129,0.18) 0%, rgba(16,185,129,0.05) 52%, "
+        "rgba(239,68,68,0.16) 52.2%, rgba(15,23,42,0.92) 100%), "
+        "linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), "
+        "linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px); "
+        "background-size: 100% 100%, 36px 36px, 36px 36px;"
+    ),
+    "CLAUSE_ZOOM": (
+        "background-image: linear-gradient(rgba(56,189,248,0.12) 1px, transparent 1px), "
+        "linear-gradient(90deg, rgba(56,189,248,0.12) 1px, transparent 1px), "
+        "linear-gradient(rgba(56,189,248,0.04) 1px, transparent 1px), "
+        "linear-gradient(90deg, rgba(56,189,248,0.04) 1px, transparent 1px); "
+        "background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;"
+    ),
+    "SECTOR_SCENE": (
+        "background-image: repeating-linear-gradient(60deg, rgba(16,185,129,0.08) 0 1px, transparent 1px 32px), "
+        "repeating-linear-gradient(-60deg, rgba(59,130,246,0.08) 0 1px, transparent 1px 32px), "
+        "radial-gradient(circle at 75% 45%, rgba(16,185,129,0.24), transparent 52%);"
+    ),
+}
+
 
 def _pick_sector_svg(job: VerifiedJob) -> str:
     txt = f"{job.organization} {job.org_category}".lower()
@@ -71,7 +103,6 @@ def _pick_sector_svg(job: VerifiedJob) -> str:
 
 
 def _clean_org_badge(org_name: str) -> str:
-    """Extract crisp acronym (e.g. 'NIC', 'ISRO') or clean short org label without mid-word cut."""
     paren = re.search(r"\(([^)]+)\)", org_name)
     if paren and len(paren.group(1).strip()) <= 14:
         return paren.group(1).strip().upper()
@@ -86,8 +117,7 @@ def _clean_org_badge(org_name: str) -> str:
 
 
 def _clean_pay_badge(salary: str) -> str:
-    """Extract clean pay level or numeric salary without slicing mid-number."""
-    lvl = re.search(r"(?:Pay\s+)?Level[-\s]?\d+", salary, re.IGNORECASE)
+    lvl = re.search(r"Level[-\s]?\d+", salary, re.IGNORECASE)
     if lvl:
         return lvl.group(0).upper()
     amt = re.search(r"₹\s*[0-9,]+", salary)
@@ -184,9 +214,11 @@ def build_thumbnail_html(
     job: VerifiedJob,
     logo_data_uri: Optional[str] = None,
 ) -> str:
-    """Render one of 5 non-static 1280x720 thumbnail archetypes with optional org logo emblem."""
+    """Render one of 5 textured, non-static 1280x720 thumbnail archetypes with prominent org logo."""
     dm = job.degree_matrix
     svg_art = _pick_sector_svg(job)
+    texture_css = TEXTURE_CSS.get(spec.archetype, TEXTURE_CSS["DEGREE_MATRIX"])
+
     logo_chip = (
         f'<img class="org-logo-sm" src="{logo_data_uri}" alt="org" />'
         if logo_data_uri
@@ -195,7 +227,12 @@ def build_thumbnail_html(
     logo_hero = (
         f'<div class="hero-logo-wrap"><img class="org-logo-lg" src="{logo_data_uri}" alt="org" /></div>'
         if logo_data_uri
-        else f'<div class="svg-wrap">{svg_art}</div>'
+        else f'<div class="hero-logo-wrap svg-fallback">{svg_art}</div>'
+    )
+    logo_corner_badge = (
+        f'<div class="corner-medallion"><img class="org-logo-md" src="{logo_data_uri}" alt="org" /></div>'
+        if logo_data_uri
+        else f'<div class="corner-medallion svg-md">{svg_art}</div>'
     )
 
     right_panel = ""
@@ -211,26 +248,46 @@ def build_thumbnail_html(
             f'<span class="{"ok" if v == "Yes" else "no"}">{"YES" if v == "Yes" else ("NO" if v == "No" else "CHECK")}</span></div>'
             for k, v in rows
         )
-        right_panel = f'<div class="matrix-card">{row_html}</div>'
+        right_panel = (
+            f'<div class="matrix-stage">'
+            f'{logo_corner_badge}'
+            f'<div class="matrix-card">{row_html}</div>'
+            f'</div>'
+        )
     elif spec.archetype == "HERO_STAMP":
-        right_panel = f'<div class="stamp-box"><div class="stamp">{html.escape(spec.status_pill)}</div>{logo_hero}</div>'
+        right_panel = (
+            f'<div class="stamp-box">'
+            f'<div class="radar-rings"></div>'
+            f'{logo_hero}'
+            f'<div class="stamp">{html.escape(spec.status_pill)}</div>'
+            f'</div>'
+        )
     elif spec.archetype == "SPLIT_COMPARISON":
         right_panel = (
+            f'<div class="split-stage">'
+            f'{logo_corner_badge}'
             f'<div class="split-card">'
             f'<div class="sp-top">PAY: {html.escape(_clean_pay_badge(job.salary))}</div>'
             f'<div class="sp-bot">EXP: {"0 YRS" if job.fresher_eligible else "EXP REQ"}</div>'
-            f"</div>"
+            f'</div></div>'
         )
     elif spec.archetype == "CLAUSE_ZOOM":
         snippet = spec.clause_snippet or f"Recruitment Type: {job.recruitment_type} | Min: {dm.min_percentage}"
         right_panel = (
+            f'<div class="clause-stage">'
+            f'{logo_corner_badge}'
             f'<div class="clause-card">'
             f'<div class="clause-hdr">OFFICIAL PDF CLAUSE</div>'
             f'<div class="clause-body"><mark>{html.escape(snippet[:130])}</mark></div>'
-            f"</div>"
+            f'</div></div>'
         )
     else:  # SECTOR_SCENE
-        right_panel = f'<div class="sector-card">{logo_hero}<div class="sector-sub">{html.escape("FRESHER ELIGIBLE" if job.fresher_eligible else "EXP REQUIRED")}</div></div>'
+        right_panel = (
+            f'<div class="sector-card">'
+            f'{logo_hero}'
+            f'<div class="sector-sub">{html.escape("FRESHER ELIGIBLE" if job.fresher_eligible else "EXP REQUIRED")}</div>'
+            f'</div>'
+        )
 
     return f"""<!DOCTYPE html>
 <html>
@@ -239,86 +296,126 @@ def build_thumbnail_html(
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
+    position: relative;
     width: 1280px; height: 720px; overflow: hidden;
-    background: radial-gradient(circle at 80% 25%, {spec.secondary_hex}33, transparent 50%),
-                radial-gradient(circle at 15% 85%, {spec.accent_hex}28, transparent 45%),
-                {spec.bg_hex};
+    background-color: {spec.bg_hex};
     font-family: 'Segoe UI', 'Inter', 'DejaVu Sans', sans-serif;
     color: #FFFFFF;
-    padding: 46px 54px;
+    padding: 42px 54px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
   }}
+  .texture-layer {{
+    position: absolute; inset: 0; z-index: 0;
+    {texture_css}
+  }}
+  .vignette {{
+    position: absolute; inset: 0; z-index: 1;
+    background: radial-gradient(circle at 30% 50%, transparent 30%, rgba(2,6,23,0.72) 100%);
+  }}
+  .top, .mid, .bottom {{ position: relative; z-index: 3; }}
   .top {{ display: flex; gap: 16px; align-items: center; }}
   .org-pill {{
     background: #FFFFFF; color: #0B1120; font-size: 30px; font-weight: 900;
-    padding: 8px 24px 8px 14px; border-radius: 14px; letter-spacing: 0.03em;
+    padding: 8px 24px 8px 12px; border-radius: 16px; letter-spacing: 0.03em;
     display: flex; align-items: center; gap: 14px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.45);
   }}
   .org-logo-sm {{
-    width: 44px; height: 44px; object-fit: contain; border-radius: 8px;
+    width: 52px; height: 52px; object-fit: contain; border-radius: 10px;
   }}
-  .org-svg-sm svg {{ width: 38px; height: 38px; color: #0B1120; display: block; }}
+  .org-svg-sm svg {{ width: 44px; height: 44px; color: #0B1120; display: block; }}
   .status-pill {{
     background: {spec.accent_hex}; color: #0B1120; font-size: 28px; font-weight: 900;
-    padding: 12px 24px; border-radius: 14px;
+    padding: 13px 26px; border-radius: 16px;
+    box-shadow: 0 10px 25px {spec.accent_hex}44;
   }}
   .mid {{
-    display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 36px; align-items: center;
-    margin: 10px 0;
+    display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 38px; align-items: center;
+    margin: 8px 0;
   }}
   .hero h1 {{
-    font-size: 92px; line-height: 0.98; font-weight: 900; text-transform: uppercase;
-    text-shadow: 0 10px 28px rgba(0,0,0,0.7);
+    font-size: 92px; line-height: 0.96; font-weight: 900; text-transform: uppercase;
+    text-shadow: 0 12px 30px rgba(0,0,0,0.85);
   }}
   .hero h2 {{
-    font-size: 66px; line-height: 1.04; font-weight: 900; text-transform: uppercase;
+    font-size: 64px; line-height: 1.04; font-weight: 900; text-transform: uppercase;
     color: {spec.accent_hex}; margin-top: 12px;
-    text-shadow: 0 8px 24px rgba(0,0,0,0.7);
+    text-shadow: 0 10px 26px rgba(0,0,0,0.85);
   }}
   .sub-bar {{
     margin-top: 22px; display: inline-block;
-    background: rgba(30,41,59,0.92); border: 2px solid {spec.secondary_hex};
-    padding: 10px 24px; border-radius: 12px; font-size: 32px; font-weight: 800; color: #E2E8F0;
+    background: rgba(15,23,42,0.92); border: 2px solid {spec.secondary_hex};
+    padding: 12px 26px; border-radius: 14px; font-size: 32px; font-weight: 800; color: #F1F5F9;
+    box-shadow: 0 10px 24px rgba(0,0,0,0.5);
   }}
+  .matrix-stage, .split-stage, .clause-stage {{ position: relative; padding-top: 54px; }}
+  .corner-medallion {{
+    position: absolute; top: -12px; right: 20px; z-index: 6;
+    width: 96px; height: 96px; border-radius: 24px;
+    background: #FFFFFF; border: 4px solid {spec.accent_hex};
+    display: flex; align-items: center; justify-content: center; padding: 10px;
+    box-shadow: 0 14px 32px rgba(0,0,0,0.65);
+  }}
+  .org-logo-md {{ width: 74px; height: 74px; object-fit: contain; display: block; }}
+  .svg-md svg {{ width: 70px; height: 70px; color: #0B1120; display: block; }}
+  .hero-logo-wrap {{
+    background: #FFFFFF; border-radius: 30px; padding: 18px;
+    border: 4px solid {spec.accent_hex};
+    box-shadow: 0 0 42px {spec.accent_hex}55, 0 16px 36px rgba(0,0,0,0.55);
+  }}
+  .org-logo-lg {{ width: 152px; height: 152px; object-fit: contain; display: block; }}
+  .svg-fallback svg {{ width: 144px; height: 144px; color: #0B1120; display: block; }}
   .matrix-card, .split-card, .clause-card, .sector-card, .stamp-box {{
-    background: rgba(15,23,42,0.92); border: 3px solid {spec.accent_hex};
-    border-radius: 24px; padding: 28px; box-shadow: 0 24px 48px rgba(0,0,0,0.6);
+    position: relative;
+    background: rgba(15,23,42,0.90); backdrop-filter: blur(8px);
+    border: 3px solid {spec.accent_hex};
+    border-radius: 26px; padding: 30px;
+    box-shadow: 0 26px 52px rgba(0,0,0,0.65);
   }}
+  .matrix-card {{ padding-top: 52px; }}
   .m-row {{
     display: flex; justify-content: space-between; align-items: center;
-    padding: 12px 0; border-bottom: 1px solid rgba(148,163,184,0.2);
+    padding: 13px 0; border-bottom: 1px solid rgba(148,163,184,0.22);
     font-size: 32px; font-weight: 800;
   }}
   .m-row:last-child {{ border-bottom: none; }}
   .ok {{ background: #10B981; color: #052E16; padding: 4px 16px; border-radius: 8px; }}
   .no {{ background: #EF4444; color: #FFFFFF; padding: 4px 16px; border-radius: 8px; }}
-  .stamp-box {{ display: flex; flex-direction: column; align-items: center; gap: 18px; color: {spec.secondary_hex}; }}
+  .stamp-box {{
+    display: flex; flex-direction: column; align-items: center; gap: 20px; overflow: hidden;
+  }}
+  .radar-rings {{
+    position: absolute; width: 360px; height: 360px; border-radius: 50%;
+    border: 2px dashed {spec.secondary_hex}44; pointer-events: none;
+  }}
   .stamp {{
-    font-size: 44px; font-weight: 900; border: 5px solid {spec.accent_hex};
-    color: {spec.accent_hex}; padding: 10px 28px; border-radius: 14px; transform: rotate(-5deg);
+    position: relative; z-index: 2;
+    font-size: 40px; font-weight: 900; border: 5px solid {spec.accent_hex};
+    color: {spec.accent_hex}; padding: 8px 26px; border-radius: 14px; transform: rotate(-4deg);
+    background: rgba(9,13,36,0.9);
   }}
-  .hero-logo-wrap {{
-    background: #FFFFFF; border-radius: 22px; padding: 18px;
-    box-shadow: 0 12px 28px rgba(0,0,0,0.4);
-  }}
-  .org-logo-lg {{ width: 120px; height: 120px; object-fit: contain; display: block; }}
-  .split-card {{ display: flex; flex-direction: column; gap: 22px; text-align: center; }}
+  .split-card {{ display: flex; flex-direction: column; gap: 22px; text-align: center; padding-top: 52px; }}
   .sp-top {{ background: {spec.accent_hex}; color: #0B1120; padding: 22px; border-radius: 14px; font-size: 34px; font-weight: 900; }}
   .sp-bot {{ background: {spec.secondary_hex}; color: #FFFFFF; padding: 22px; border-radius: 14px; font-size: 34px; font-weight: 900; }}
-  .clause-card {{ background: #F8FAFC; color: #0F172A; border-color: #F59E0B; transform: rotate(1.5deg); }}
+  .clause-card {{ background: #F8FAFC; color: #0F172A; border-color: #F59E0B; transform: rotate(1.2deg); padding-top: 36px; }}
   .clause-hdr {{ font-size: 22px; font-weight: 900; color: #DC2626; margin-bottom: 12px; }}
   .clause-body {{ font-size: 30px; line-height: 1.3; font-weight: 700; }}
   .clause-body mark {{ background: #FDE047; padding: 2px 6px; }}
-  .sector-card {{ display: flex; flex-direction: column; align-items: center; gap: 18px; color: {spec.secondary_hex}; }}
+  .sector-card {{ display: flex; flex-direction: column; align-items: center; gap: 20px; }}
   .sector-sub {{ font-size: 34px; font-weight: 900; color: #FFFFFF; text-align: center; }}
   /* Keep bottom-right 220x80 clear for YouTube timestamp badge */
   .bottom {{ display: flex; justify-content: flex-start; align-items: center; }}
-  .brand-tag {{ font-size: 24px; font-weight: 800; color: #94A3B8; letter-spacing: 0.08em; }}
+  .brand-tag {{
+    font-size: 23px; font-weight: 800; color: #CBD5E1; letter-spacing: 0.08em;
+    background: rgba(15,23,42,0.72); padding: 6px 16px; border-radius: 8px;
+  }}
 </style>
 </head>
 <body>
+  <div class="texture-layer"></div>
+  <div class="vignette"></div>
   <div class="top">
     <div class="org-pill">{logo_chip}<span>{html.escape(spec.org_badge)}</span></div>
     <div class="status-pill">{html.escape(spec.status_pill)}</div>
@@ -339,7 +436,7 @@ def build_thumbnail_html(
 
 
 async def generate_thumbnails_for_job(job: VerifiedJob, out_dir: Path) -> list[Path]:
-    """Generate 3 distinct 1280x720 high-CTR PNG thumbnails with org logo/emblem."""
+    """Generate 3 distinct, textured 1280x720 high-CTR PNG thumbnails with org logo."""
     out_dir.mkdir(parents=True, exist_ok=True)
     variants = plan_thumbnail_variants(job)
     logo_uri = await fetch_org_logo_data_uri(job.organization, job.official_url)
