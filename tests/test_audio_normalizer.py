@@ -1,7 +1,7 @@
 """Tests for Indian-English TTS normalizer and sentence-safe chunker."""
 
 from src.audio.text_normalizer import chunk_sentences, normalize_for_tts
-from src.audio.tts_engine import _build_proportional_cues, _group_words_to_cues
+from src.audio.tts_engine import _build_proportional_cues, _group_words_to_cues, _try_piper_fallback
 
 
 def test_normalize_indian_currency_and_degrees():
@@ -43,3 +43,18 @@ def test_build_proportional_cues_splits_duration_proportionally():
     assert cues[1].end_sec == 6.0
     assert cues[0].end_sec == cues[1].start_sec
     assert _build_proportional_cues("   ", total_dur=3.0) == []
+
+
+def test_try_piper_fallback_uses_synthesize_wav_and_produces_valid_wav(tmp_path, monkeypatch):
+    class _FakeVoice:
+        def synthesize_wav(self, text: str, wf):
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(22050)
+            wf.writeframes(b"\x00\x00" * 22050)  # 1.0 second valid PCM WAV
+
+    monkeypatch.setattr("src.audio.tts_engine._get_piper_voice", lambda: _FakeVoice())
+    out_wav = tmp_path / "piper_test.wav"
+    ok = _try_piper_fallback("ISRO Scientist CS recruitment closes soon.", out_wav)
+    assert ok is True
+    assert out_wav.exists() and out_wav.stat().st_size > 1000

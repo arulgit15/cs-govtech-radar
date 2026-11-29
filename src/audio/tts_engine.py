@@ -115,17 +115,38 @@ def _ensure_piper_model() -> Optional[Path]:
         return None
 
 
+def _get_piper_voice():
+    """Load and cache the Piper ONNX voice once per process."""
+    global _CACHED_PIPER_VOICE
+    if _CACHED_PIPER_VOICE is not None:
+        return _CACHED_PIPER_VOICE
+    from piper import PiperVoice  # type: ignore
+
+    model_path = _ensure_piper_model()
+    if not model_path:
+        return None
+    _CACHED_PIPER_VOICE = PiperVoice.load(str(model_path))
+    return _CACHED_PIPER_VOICE
+
+
+_CACHED_PIPER_VOICE = None
+
+
 def _try_piper_fallback(text_chunk: str, out_wav: Path) -> bool:
     """Offline CPU synthesis using piper-tts (immune to cloud IP blocking)."""
     try:
-        from piper import PiperVoice  # type: ignore
-
-        model_path = _ensure_piper_model()
-        if not model_path:
+        voice = _get_piper_voice()
+        if voice is None:
             return False
-        voice = PiperVoice.load(str(model_path))
         with wave.open(str(out_wav), "wb") as wf:
-            voice.synthesize(text_chunk, wf)
+            # Ensure WAV header always has valid defaults even if synthesis yields zero chunks.
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(22050)
+            if hasattr(voice, "synthesize_wav"):
+                voice.synthesize_wav(text_chunk, wf)
+            else:
+                voice.synthesize(text_chunk, wf)
         return _is_chunk_valid(out_wav, text_chunk)
     except Exception as exc:
         logger.warning("Piper offline fallback failed: %s", exc)
@@ -218,7 +239,7 @@ async def _synthesize_chunk(
             except Exception as exc:
                 msg = str(exc)
                 logger.warning("edge-tts attempt %d/%d failed: %s", attempt + 1, retries, msg[:160])
-                if "403" in msg or "WSServerHandshakeError" in msg:
+                if "403" in msg or "WSServerHandshakeError" in msg or "No audio was received" in msg:
                     edge_blocked = True
                     break
             await asyncio.sleep(1.0 * (2**attempt))
