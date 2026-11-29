@@ -180,22 +180,25 @@ async def _scan_single_feed(
             target_url=target_url,
             is_pdf=is_pdf,
         )
-        verified_results.append((org_meta, [notice]))
+        verified_results.append((org_meta, ("", [notice])))
 
     logger.info("Third-party discovery [%s]: %d CS leads -> %d verified official URLs", feed["source_id"], len(leads), len(verified_results))
     return verified_results
 
 
-async def fetch_verified_third_party_notices() -> list[tuple[dict[str, Any], list[DiscoveredNotice]]]:
+async def fetch_verified_third_party_notices() -> list[tuple[dict[str, Any], tuple[str, list[DiscoveredNotice]]]]:
     """Fetch CareerPower/FreeJobAlert/IndGovtJobs/NCS CS leads and keep ONLY verified official govt links."""
     feeds = load_third_party_feeds()
     if not feeds:
         return []
-    headers = {"User-Agent": "Mozilla/5.0 (compatible; CSGovTechRadarBot/1.0; +https://youtube.com/@CSGovTechRadar)"}
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    }
     sem = asyncio.Semaphore(4)
     async with httpx.AsyncClient(follow_redirects=True, timeout=15.0, headers=headers) as client:
         batches = await asyncio.gather(*(_scan_single_feed(client, f, sem) for f in feeds))
-    flat: list[tuple[dict[str, Any], list[DiscoveredNotice]]] = []
+    flat: list[tuple[dict[str, Any], tuple[str, list[DiscoveredNotice]]]] = []
     for batch in batches:
         flat.extend(batch)
     return flat

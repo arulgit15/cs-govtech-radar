@@ -162,3 +162,33 @@ def test_third_party_extractor_keeps_only_official_urls():
     assert match_seeded_org("https://uppsc.up.nic.in/")["org_id"] == "UPPSC"
     assert match_seeded_org("https://customdept.state.nic.in/") is None
     assert match_seeded_org("https://www.recruitment.nic.in/advt.pdf")["org_id"] == "NIC"
+
+
+def test_run_radar_unpacks_third_party_leads_cleanly(monkeypatch):
+    import asyncio
+    from src.radar import run_radar as rr
+    from src.radar.scraper import DiscoveredNotice
+
+    fake_org = {"org_id": "TEST", "org_name": "Test Org", "category": "PSU", "domain": "nic.in", "careers_url": "https://recruitment.nic.in/"}
+    fake_tp_notice = DiscoveredNotice(
+        org_id="DISC", org_name="IIT Mandi", org_category="IIT", official_url="https://iitmandi.ac.in/",
+        notice_title="IIT Mandi JRF Computer Science", target_url="https://iitmandi.ac.in/jrf.pdf", is_pdf=True,
+    )
+
+    async def _fake_fetch(_org):
+        return "", []
+
+    async def _fake_tp():
+        return [(fake_org, ("", [fake_tp_notice]))]
+
+    async def _fake_dl(_url):
+        return None
+
+    monkeypatch.setattr(rr, "load_org_master", lambda: [fake_org])
+    monkeypatch.setattr(rr.SheetsClient, "from_env_optional", classmethod(lambda cls: None))
+    monkeypatch.setattr(rr, "fetch_portal_notices", _fake_fetch)
+    monkeypatch.setattr(rr, "fetch_verified_third_party_notices", _fake_tp)
+    monkeypatch.setattr(rr, "download_pdf", _fake_dl)
+
+    out = asyncio.run(rr.run_radar(max_orgs=1, max_new_jobs=5))
+    assert out == []

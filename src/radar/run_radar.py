@@ -57,7 +57,9 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12, max_runtime_sec
     # Process top 25 flagship official IT/Space/Defence portals first, then third-party leads, then remaining portals
     results = list(portal_results[:25]) + third_party_leads + list(portal_results[25:])
 
-    for org, (_, notices) in results:
+    seen_pdf_urls: set[str] = set()
+    for org, notice_payload in results:
+        notices = notice_payload[1] if isinstance(notice_payload, tuple) and len(notice_payload) == 2 else notice_payload
         if time.monotonic() - started >= max_runtime_sec:
             logger.warning("Radar soft timeout (%ds) reached cleanly; saving progress.", max_runtime_sec)
             break
@@ -78,6 +80,9 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12, max_runtime_sec
             content_hash = ""
 
             if notice.is_pdf:
+                if notice.target_url in seen_pdf_urls:
+                    continue
+                seen_pdf_urls.add(notice.target_url)
                 pdf_bytes = await download_pdf(notice.target_url)
                 if not pdf_bytes:
                     continue
@@ -91,9 +96,10 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12, max_runtime_sec
                 html_hops += 1
                 linked_pdf, html_text, html_hash = await resolve_html_notice(notice)
                 if linked_pdf:
-                    if _NON_VACANCY_RE.search(linked_pdf):
-                        logger.info("Skipping linked non-vacancy PDF: %s", linked_pdf)
+                    if linked_pdf in seen_pdf_urls or _NON_VACANCY_RE.search(linked_pdf):
+                        logger.info("Skipping duplicate/non-vacancy linked PDF: %s", linked_pdf)
                         continue
+                    seen_pdf_urls.add(linked_pdf)
                     pdf_bytes = await download_pdf(linked_pdf)
                     if pdf_bytes:
                         pdf_url = linked_pdf
