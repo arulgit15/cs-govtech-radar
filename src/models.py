@@ -96,6 +96,7 @@ class SceneSpec(BaseModel):
         "SELECTION",
         "WARNING_VERDICT",
         "SHORT_CARD",
+        "OUTRO_CTA",
     ]
     headline: str
     narration: str

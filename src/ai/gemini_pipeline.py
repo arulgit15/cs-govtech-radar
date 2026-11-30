@@ -28,9 +28,9 @@ def _get_client() -> Optional[genai.Client]:
 
 def _generate_with_retry(client: genai.Client, contents: str, schema: Any, temperature: float, retries: int = 3) -> str:
     """Call Gemini v1beta structured JSON with backoff and automatic Flash -> Flash-Lite cascade."""
-    primary = get_env("GEMINI_MODEL", "gemini-2.5-flash")
+    primary = get_env("GEMINI_MODEL", "gemini-3.8-flash")
     model_cascade = []
-    for candidate in (primary, "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"):
+    for candidate in (primary, "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash"):
         if candidate not in model_cascade:
             model_cascade.append(candidate)
 

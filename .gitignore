@@ -17,6 +17,7 @@ venv/
 output/
 assets/logos/*.png
 assets/piper/
+assets/sfx/
 tmp/
 *.mp4
 *.mp3

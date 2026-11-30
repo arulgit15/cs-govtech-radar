@@ -23,14 +23,37 @@ from src.integrations.seo_formatter import (
 )
 from src.integrations.sheets_client import SheetsClient
 from src.integrations.youtube_uploader import count_today_channel_uploads, upload_video
-from src.models import VerifiedJob, VideoPackage
+from src.models import SceneSpec, VerifiedJob, VideoPackage
 from src.thumbnails.generate_thumbnails import generate_thumbnails_for_job
 from src.thumbnails.logo_fetcher import fetch_org_logo_data_uri
-from src.video.scene_renderer import render_scenes_to_png
+from src.video.character_rigs import ThemeId, resolve_mascot_theme
+from src.video.scene_renderer import render_animated_scenes
 from src.video.video_composer import compose_video
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
+
+
+def _with_animated_outro(scenes: list[SceneSpec], job: VerifiedJob, is_short: bool) -> list[SceneSpec]:
+    """Append a dedicated LIKE/COMMENT/SHARE/SUBSCRIBE animated end card if not already present."""
+    if scenes and (scenes[-1].visual_type or "").upper() == "OUTRO_CTA":
+        return scenes
+    next_id = (scenes[-1].scene_id + 1) if scenes else 1
+    org_short = job.organization.split("(")[0].strip()
+    outro = SceneSpec(
+        scene_id=next_id,
+        section_label="ENGAGE & SUBSCRIBE",
+        visual_type="OUTRO_CTA",
+        headline="Like, Comment Your Degree & Subscribe!",
+        highlight_badge="Official Links Below",
+        bullets=[],
+        narration=(
+            f"Comment your degree below, share this alert, and subscribe to CS GovTech Radar!"
+            if is_short
+            else f"Found this {org_short} breakdown useful? Tap Like, comment your degree BTech, MCA, or BCA below, share with friends, and subscribe to CS GovTech Radar!"
+        ),
+    )
+    return list(scenes) + [outro]
 
 
 async def render_and_upload_package(
@@ -38,15 +61,21 @@ async def render_and_upload_package(
     pkg: VideoPackage,
     mode: str = "APPROVED_LONG",
     upload_to_youtube: bool = True,
+    theme_override: Optional[ThemeId] = None,
 ) -> dict:
     """Shared renderer + uploader for Live Jobs, Evergreen Guides, and Weekly Roundups."""
     job_dir = OUTPUT_DIR / job.job_id
     job_dir.mkdir(parents=True, exist_ok=True)
-    (job_dir / "video_package.json").write_text(pkg.model_dump_json(indent=2), encoding="utf-8")
+    theme_id = resolve_mascot_theme(job, explicit_theme=theme_override)
+
+    long_scenes = _with_animated_outro(pkg.long_scenes, job, is_short=False)
+    short_scenes = _with_animated_outro(pkg.short_scenes, job, is_short=True)
+    final_pkg = pkg.model_copy(update={"long_scenes": long_scenes, "short_scenes": short_scenes})
+    (job_dir / "video_package.json").write_text(final_pkg.model_dump_json(indent=2), encoding="utf-8")
 
     logo_uri = await fetch_org_logo_data_uri(job.organization, job.official_url)
     thumb_paths = await generate_thumbnails_for_job(
-        job, job_dir / "thumbnails", preset_concepts=pkg.thumbnail_concepts
+        job, job_dir / "thumbnails", preset_concepts=final_pkg.thumbnail_concepts
     )
 
     long_mp4: Optional[Path] = None
@@ -55,13 +84,18 @@ async def render_and_upload_package(
     if mode == "APPROVED_LONG":
         long_audio_dir = job_dir / "audio_long"
         long_scene_auds, long_wav, long_srt = await synthesize_scenes(
-            pkg.long_scenes, long_audio_dir, words_per_cue=8
+            long_scenes, long_audio_dir, words_per_cue=8
         )
-        long_pngs = await render_scenes_to_png(
-            pkg.long_scenes, job, job_dir / "frames_long", is_short=False, logo_data_uri=logo_uri
+        long_clips = await render_animated_scenes(
+            long_scenes,
+            job,
+            job_dir / "frames_long",
+            is_short=False,
+            logo_data_uri=logo_uri,
+            theme_id=theme_id,
         )
         long_mp4 = compose_video(
-            scene_pngs=long_pngs,
+            scene_pngs=long_clips,
             scene_audios=long_scene_auds,
             master_wav=long_wav,
             srt_path=long_srt,
@@ -69,17 +103,23 @@ async def render_and_upload_package(
             work_dir=job_dir / "compose_long",
             is_short=False,
             burn_subtitles=False,
+            add_sfx=True,
         )
 
     short_audio_dir = job_dir / "audio_short"
     short_scene_auds, short_wav, short_srt = await synthesize_scenes(
-        pkg.short_scenes, short_audio_dir, words_per_cue=3
+        short_scenes, short_audio_dir, words_per_cue=3
     )
-    short_pngs = await render_scenes_to_png(
-        pkg.short_scenes, job, job_dir / "frames_short", is_short=True, logo_data_uri=logo_uri
+    short_clips = await render_animated_scenes(
+        short_scenes,
+        job,
+        job_dir / "frames_short",
+        is_short=True,
+        logo_data_uri=logo_uri,
+        theme_id=theme_id,
     )
     short_mp4 = compose_video(
-        scene_pngs=short_pngs,
+        scene_pngs=short_clips,
         scene_audios=short_scene_auds,
         master_wav=short_wav,
         srt_path=short_srt,
@@ -87,10 +127,11 @@ async def render_and_upload_package(
         work_dir=job_dir / "compose_short",
         is_short=True,
         burn_subtitles=True,
+        add_sfx=True,
     )
 
-    long_meta = build_seo_long_metadata(job, pkg, long_scene_auds)
-    short_meta = build_seo_short_metadata(job, pkg, long_url="")
+    long_meta = build_seo_long_metadata(job, final_pkg, long_scene_auds)
+    short_meta = build_seo_short_metadata(job, final_pkg, long_url="")
     long_url = ""
     short_url = ""
     upload_status = "Rendered_Local"
@@ -113,7 +154,7 @@ async def render_and_upload_package(
                 )
                 actual_states.append(st_long)
 
-            short_meta = build_seo_short_metadata(job, pkg, long_url=long_url)
+            short_meta = build_seo_short_metadata(job, final_pkg, long_url=long_url)
             short_url, st_short = upload_video(
                 video_path=short_mp4,
                 title=short_meta["title"],
@@ -139,6 +180,7 @@ async def render_and_upload_package(
     primary_meta = long_meta if mode == "APPROVED_LONG" else short_meta
     return {
         "job_id": job.job_id,
+        "mascot_theme": theme_id,
         "recommended_title": primary_meta["title"],
         "pinned_comment": primary_meta["pinned_comment"],
         "long_mp4": str(long_mp4) if long_mp4 else "",

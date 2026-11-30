@@ -48,7 +48,33 @@ def test_deterministic_package_and_scene_html():
     assert "CS GOVTECH RADAR" in html_out
     assert "BTech CSE" in html_out
     short_html = build_scene_html(pkg.short_scenes[0], job, total_scenes=len(pkg.short_scenes), is_short=True)
-    assert "110px 140px 380px 56px" in short_html
+    assert "100px 140px 655px 54px" in short_html
+    assert "mascot-svg" in hook_html
+    assert "doodle-ring" in hook_html
+
+
+def test_mascot_rotation_outro_cta_and_sfx(tmp_path):
+    from src.audio.sfx_generator import ensure_sfx_assets
+    from src.models import SceneSpec
+    from src.pipeline.produce_approved import _with_animated_outro
+    from src.video.character_rigs import THEMES_ORDER, resolve_mascot_theme
+
+    state_file = tmp_path / "rot.json"
+    j1 = _sample_job().model_copy(update={"job_id": "JOB-1", "organization": "NIC", "org_category": "Defence"})
+    j2 = _sample_job().model_copy(update={"job_id": "JOB-2", "organization": "NIC", "org_category": "Defence"})
+    t1 = resolve_mascot_theme(j1, state_path=state_file)
+    t2 = resolve_mascot_theme(j2, state_path=state_file)
+    assert t1 in THEMES_ORDER and t2 in THEMES_ORDER
+    assert t1 != t2  # Adjacent videos never repeat the same visual mascot theme
+
+    outro_scenes = _with_animated_outro([], j1, is_short=False)
+    assert outro_scenes[-1].visual_type == "OUTRO_CTA"
+    for tid in THEMES_ORDER:
+        html_outro = build_scene_html(outro_scenes[-1], j1, total_scenes=1, theme_id=tid)
+        assert "LIKE" in html_outro and "COMMENT" in html_outro and "SHARE" in html_outro and "SUBSCRIBE" in html_outro
+
+    sfx = ensure_sfx_assets()
+    assert all(p.exists() and p.stat().st_size > 1000 for p in sfx.values())
 
 
 def test_three_unique_thumbnail_archetypes_generated():
