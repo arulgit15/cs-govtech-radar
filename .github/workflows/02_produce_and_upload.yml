@@ -7,6 +7,12 @@ on:
     - cron: "41 10 * * *"  # ~04:11 PM IST (Mid-evening retry window)
     - cron: "13 13 * * *"  # ~06:43 PM IST (Evening safety window; finishes well before IST midnight)
   workflow_dispatch:
+    inputs:
+      max_daily_long:
+        description: "Max Long+Short pairs per IST day (default 1)"
+        required: false
+        default: "1"
+        type: string
 
 concurrency:
   group: produce-and-upload-lock
@@ -64,7 +70,7 @@ jobs:
           DEFAULT_PRIVACY_STATUS: public
           STRICT_AI_ONLY: "true"
           AUTO_FILL_EVERGREEN: "true"
-          MAX_DAILY_LONG: "1"
+          MAX_DAILY_LONG: ${{ inputs.max_daily_long || '1' }}
         run: python -m src.pipeline.produce_approved
 
       - name: Upload Rendered Media Artifacts (Preview Backup)
