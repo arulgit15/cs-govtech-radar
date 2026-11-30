@@ -2,9 +2,15 @@ name: 02 Produce & Upload Approved Videos
 
 on:
   schedule:
-    - cron: "0 7 * * *"    # 12:30 PM IST (Afternoon slot)
-    - cron: "30 12 * * *"  # 06:00 PM IST (Evening prime slot)
+    - cron: "17 1 * * *"   # ~06:47 AM IST (Catches overnight radar auto-approvals)
+    - cron: "23 6 * * *"   # ~11:53 AM IST (Afternoon prime window)
+    - cron: "41 10 * * *"  # ~04:11 PM IST (Mid-evening retry window)
+    - cron: "13 13 * * *"  # ~06:43 PM IST (Evening safety window; finishes well before IST midnight)
   workflow_dispatch:
+
+concurrency:
+  group: produce-and-upload-lock
+  cancel-in-progress: false
 
 jobs:
   produce-and-upload:

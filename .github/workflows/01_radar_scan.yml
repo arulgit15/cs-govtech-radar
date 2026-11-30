@@ -2,8 +2,12 @@ name: 01 Radar Discovery Scan
 
 on:
   schedule:
-    - cron: "0 */6 * * *"  # Every 6 hours (free GitHub Actions cron)
+    - cron: "19 0,6,12,18 * * *"  # Off-peak every 6 hours (reduces GitHub Actions queue delays)
   workflow_dispatch:
+
+concurrency:
+  group: radar-scan-lock
+  cancel-in-progress: false
 
 jobs:
   radar-scan:

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 import logging
 from pathlib import Path
+import time
 from typing import Any, Optional
 
 from googleapiclient.discovery import build
@@ -72,8 +73,13 @@ def post_top_comment(yt: Any, video_id: str, comment_text: str) -> bool:
         return False
 
 
-def ensure_and_add_to_playlist(yt: Any, video_id: str, playlist_title: str) -> bool:
-    """Create playlist if needed and append uploaded video for binge-session growth."""
+def ensure_and_add_to_playlist(
+    yt: Any,
+    video_id: str,
+    playlist_title: str,
+    retry_delay_sec: float = 2.5,
+) -> bool:
+    """Create playlist if needed and append uploaded video with retry on 409/503 propagation lag."""
     if not playlist_title or not video_id:
         return False
     try:
@@ -84,6 +90,7 @@ def ensure_and_add_to_playlist(yt: Any, video_id: str, playlist_title: str) -> b
                 target_id = item["id"]
                 break
 
+        created_new = False
         if not target_id:
             created = yt.playlists().insert(
                 part="snippet,status",
@@ -96,17 +103,35 @@ def ensure_and_add_to_playlist(yt: Any, video_id: str, playlist_title: str) -> b
                 },
             ).execute()
             target_id = created["id"]
+            created_new = True
 
-        yt.playlistItems().insert(
-            part="snippet",
-            body={
-                "snippet": {
-                    "playlistId": target_id,
-                    "resourceId": {"kind": "youtube#video", "videoId": video_id},
-                }
-            },
-        ).execute()
-        return True
+        if created_new and retry_delay_sec > 0:
+            time.sleep(retry_delay_sec)
+
+        last_exc: Optional[Exception] = None
+        for attempt in range(3):
+            try:
+                yt.playlistItems().insert(
+                    part="snippet",
+                    body={
+                        "snippet": {
+                            "playlistId": target_id,
+                            "resourceId": {"kind": "youtube#video", "videoId": video_id},
+                        }
+                    },
+                ).execute()
+                return True
+            except Exception as exc:
+                last_exc = exc
+                msg = str(exc)
+                if attempt < 2 and any(code in msg for code in ("409", "503", "500", "SERVICE_UNAVAILABLE", "aborted")):
+                    if retry_delay_sec > 0:
+                        time.sleep(retry_delay_sec * (attempt + 1))
+                    continue
+                raise
+        if last_exc:
+            raise last_exc
+        return False
     except Exception as exc:
         logger.warning("Playlist routing skipped for %s -> %s: %s", video_id, playlist_title, exc)
         return False
@@ -197,8 +222,11 @@ def upload_private_draft(
     return url
 
 
-def fetch_recent_video_stats(max_results: int = 15) -> list[dict[str, Any]]:
-    """Fetch public view/like/comment counters for recent channel uploads."""
+def fetch_recent_video_stats(
+    max_results: int = 15,
+    min_published_after: str = "2026-11-28T00:00:00Z",
+) -> list[dict[str, Any]]:
+    """Fetch public view/like/comment counters for active CS GovTech Radar channel uploads."""
     yt = get_youtube_service()
     if not yt:
         return []
@@ -217,6 +245,9 @@ def fetch_recent_video_stats(max_results: int = 15) -> list[dict[str, Any]]:
     vid_resp = yt.videos().list(part="snippet,statistics", id=",".join(vid_ids)).execute()
     stats: list[dict[str, Any]] = []
     for v in vid_resp.get("items", []):
+        pub = str(v.get("snippet", {}).get("publishedAt", ""))
+        if min_published_after and pub and pub < min_published_after:
+            continue
         st = v.get("statistics", {})
         stats.append(
             {

@@ -92,3 +92,80 @@ def test_seo_formatter_chapters_urls_and_shorts_bridge(tmp_path):
     assert "https://youtu.be/sr-CCMne0Bc" in short_meta["description"]
     assert pick_playlist_title(job, is_short=False) == "Permanent & Core CS/IT Govt Recruitments"
     assert pick_playlist_title(job, is_short=True) == "Quick CS & IT Govt Job Alerts (#Shorts)"
+
+
+def test_short_acronym_title_and_playlist_409_retry_and_queue_priority(monkeypatch):
+    import asyncio
+    from src.integrations.youtube_uploader import ensure_and_add_to_playlist
+    from src.pipeline import produce_approved as pa
+
+    cdot_job = _sample_job().model_copy(update={"organization": "Centre for Development of Telematics (C-DOT)", "job_title": "Paid Intern"})
+    pkg = build_deterministic_video_package(cdot_job)
+    pkg.short_scenes[0].headline = "Rs 50,000 / Month Paid Intern"
+    short_meta = build_seo_short_metadata(cdot_job, pkg)
+    assert short_meta["title"] == "C-DOT: Rs 50,000 / Month Paid Intern #Shorts"
+
+    class _FakeExec:
+        def __init__(self, fn):
+            self.fn = fn
+
+        def execute(self):
+            return self.fn()
+
+    calls = {"insert": 0}
+
+    class _FakePlaylists:
+        def list(self, **_kw):
+            return _FakeExec(lambda: {"items": []})
+
+        def insert(self, **_kw):
+            return _FakeExec(lambda: {"id": "PL123"})
+
+    class _FakePlaylistItems:
+        def insert(self, **_kw):
+            def _do():
+                calls["insert"] += 1
+                if calls["insert"] == 1:
+                    raise RuntimeError("<HttpError 409 SERVICE_UNAVAILABLE>")
+                return {"id": "ITEM1"}
+
+            return _FakeExec(_do)
+
+    class _FakeYT:
+        def playlists(self):
+            return _FakePlaylists()
+
+        def playlistItems(self):
+            return _FakePlaylistItems()
+
+    assert ensure_and_add_to_playlist(_FakeYT(), "VID1", "Quick CS & IT Govt Job Alerts (#Shorts)", retry_delay_sec=0) is True
+    assert calls["insert"] == 2
+
+    # Verify run_approved_queue runs APPROVED_LONG before APPROVED_SHORT
+    order: list[str] = []
+
+    class _FakeSheets:
+        def has_job_id(self, _):
+            return True
+
+        def get_approved_jobs(self):
+            j_short = _sample_job().model_copy(update={"job_id": "SHORT-1"})
+            j_long = _sample_job().model_copy(update={"job_id": "LONG-1"})
+            return [(2, j_short, "APPROVED_SHORT"), (3, j_long, "APPROVED_LONG")]
+
+        def update_job_production(self, **_kw):
+            return None
+
+    async def _fake_produce(job, mode="APPROVED_LONG", upload_to_youtube=True):
+        order.append(f"{mode}:{job.job_id}")
+        return {"job_id": job.job_id, "recommended_title": "t", "pinned_comment": "c", "long_url": "", "short_url": "", "upload_status": "Published_Public"}
+
+    monkeypatch.setattr(pa.SheetsClient, "from_env_optional", classmethod(lambda cls: _FakeSheets()))
+    monkeypatch.setattr(pa, "count_today_channel_uploads", lambda: 0)
+    monkeypatch.setattr(pa, "produce_job_assets", _fake_produce)
+    monkeypatch.setenv("MAX_DAILY_LONG", "1")
+    monkeypatch.setenv("AUTO_FILL_EVERGREEN", "false")
+
+    out = asyncio.run(pa.run_approved_queue())
+    assert len(out) == 1
+    assert order == ["APPROVED_LONG:LONG-1"]

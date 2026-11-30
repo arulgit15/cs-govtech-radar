@@ -174,15 +174,27 @@ def build_seo_long_metadata(
     }
 
 
+def _short_org_label(org_name: str) -> str:
+    """Prefer crisp org acronym inside parens (e.g. 'C-DOT') so Short titles never truncate keywords."""
+    paren = re.search(r"\(([A-Za-z0-9-]{2,12})\)", org_name or "")
+    if paren:
+        return paren.group(1).strip()
+    return (org_name or "").split("(")[0].strip()
+
+
 def build_seo_short_metadata(
     job: VerifiedJob,
     pkg: VideoPackage,
     long_url: str = "",
 ) -> dict[str, Any]:
     """Build Short-specific punchy title, Long-Form funnel description, and engagement comment."""
-    org_short = job.organization.split("(")[0].strip()
-    raw_head = pkg.short_scenes[0].headline if pkg.short_scenes else job.job_title
-    core = raw_head if org_short.lower() in raw_head.lower() else f"{org_short}: {raw_head}"
+    org_short = _short_org_label(job.organization)
+    full_org = job.organization.split("(")[0].strip()
+    raw_head = (pkg.short_scenes[0].headline if pkg.short_scenes else job.job_title).strip()
+    if org_short.lower() in raw_head.lower() or full_org.lower() in raw_head.lower():
+        core = raw_head
+    else:
+        core = f"{org_short}: {raw_head}"
     core = re.sub(r"#Shorts", "", core, flags=re.IGNORECASE).strip(" -|:")
     if len(core) > 64:
         core = core[:64].rsplit(" ", 1)[0].strip(" -|:")

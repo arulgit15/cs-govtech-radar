@@ -205,6 +205,16 @@ class SheetsClient:
             sigs.add(self.normalize_job_signature(str(rec.get("Organization", "")), str(rec.get("Job_Title", ""))))
         return sigs
 
+    def get_existing_job_ids(self) -> set[str]:
+        """Return existing non-placeholder Job_ID values currently in Jobs_Master."""
+        ws = self._ensure_tab("Jobs_Master", JOBS_HEADERS)
+        vals = ws.col_values(1)[1:]
+        return {
+            v.strip()
+            for v in vals
+            if v.strip() and v.strip().lower() != "not disclosed"
+        }
+
     def append_job(self, job: VerifiedJob, approval_override: Optional[str] = None) -> int:
         ws = self._ensure_tab("Jobs_Master", JOBS_HEADERS)
         if approval_override:
@@ -391,11 +401,12 @@ class SheetsClient:
         closed_count = 0
         status_col = JOBS_HEADERS.index("Update_Status") + 1
         seen_sigs: dict[tuple[str, str], int] = {}
+        seen_ids: dict[str, int] = {}
 
         for idx, rec in enumerate(records, start=2):
             if str(rec.get("Update_Status", "")) != "Active":
                 continue
-            jid = str(rec.get("Job_ID", ""))
+            jid = str(rec.get("Job_ID", "")).strip()
             if jid.startswith("WEEKLY-"):
                 continue
             title = str(rec.get("Job_Title", ""))
@@ -405,13 +416,16 @@ class SheetsClient:
 
             live, reason = is_job_live(dl, notif, title, jid, today=today)
             sig = self.normalize_job_signature(org, title)
-            is_dup = sig in seen_sigs
+            has_real_id = bool(jid and jid.lower() != "not disclosed")
+            is_dup = sig in seen_sigs or (has_real_id and jid in seen_ids)
             if not live or is_dup:
                 logger.info("Closing Jobs_Master row %d (%s): %s", idx, jid, "duplicate active listing" if is_dup else reason)
                 ws.update_cell(idx, status_col, "Closed")
                 closed_count += 1
             else:
                 seen_sigs[sig] = idx
+                if has_real_id:
+                    seen_ids[jid] = idx
         return closed_count
 
     def append_analytics_rows(self, stats: list[dict[str, Any]]) -> None:

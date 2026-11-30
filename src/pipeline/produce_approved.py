@@ -201,8 +201,9 @@ async def run_approved_queue() -> list[dict]:
                 results.append(res)
                 remaining_slots -= 2
 
-    # 2. Live Verified Approved Jobs (APPROVED_LONG uses 2 slots; APPROVED_SHORT uses 1 slot)
+    # 2. Live Verified Approved Jobs (Always process APPROVED_LONG before APPROVED_SHORT so a 1-slot Short never strands a 2-slot Long pair)
     approved = sheets.get_approved_jobs()
+    approved.sort(key=lambda item: 0 if item[2] == "APPROVED_LONG" else 1)
     for row_num, job, approval_mode in approved:
         needed_slots = 2 if approval_mode == "APPROVED_LONG" else 1
         if remaining_slots < needed_slots:

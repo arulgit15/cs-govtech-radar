@@ -38,9 +38,11 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12, max_runtime_sec
 
     existing_hashes: set[str] = set()
     existing_sigs: set[tuple[str, str]] = set()
+    existing_ids: set[str] = set()
     if sheets:
         existing_hashes = sheets.get_existing_pdf_hashes()
         existing_sigs = sheets.get_existing_job_signatures()
+        existing_ids = sheets.get_existing_job_ids()
 
     auto_min = int(get_env("AUTO_APPROVE_MIN_SCORE", "75") or "0")
     saved_jobs: list[dict] = []
@@ -152,8 +154,9 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12, max_runtime_sec
                 continue
 
             sig = SheetsClient.normalize_job_signature(job.organization, job.job_title)
-            if sig in existing_sigs:
-                logger.info("Skipped duplicate active job signature: %s - %s", job.organization, job.job_title)
+            has_real_id = bool(job.job_id and job.job_id.strip().lower() != "not disclosed")
+            if sig in existing_sigs or (has_real_id and job.job_id in existing_ids):
+                logger.info("Skipped duplicate active job: %s (%s)", job.job_id, job.job_title)
                 existing_hashes.add(content_hash)
                 continue
 
@@ -173,6 +176,8 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12, max_runtime_sec
 
             existing_hashes.add(content_hash)
             existing_sigs.add(sig)
+            if has_real_id:
+                existing_ids.add(job.job_id)
             record = job.model_dump()
             saved_jobs.append(record)
 

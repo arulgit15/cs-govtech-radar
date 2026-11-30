@@ -2,13 +2,19 @@ name: 03 Lifecycle & Analytics Sync
 
 on:
   schedule:
-    - cron: "30 2 * * *"  # Daily 08:00 IST
+    - cron: "11 2 * * *"  # ~07:41 AM IST (off-peak daily lifecycle & analytics)
   workflow_dispatch:
+
+concurrency:
+  group: lifecycle-sync-lock
+  cancel-in-progress: false
 
 jobs:
   lifecycle-sync:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -30,3 +36,18 @@ jobs:
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
         run: python -m src.pipeline.sync_lifecycle
+
+      - name: Prevent GitHub 60-Day Cron Auto-Pause
+        if: github.event_name == 'schedule'
+        run: |
+          last_ts=$(git log -1 --format=%ct || echo 0)
+          now_ts=$(date -u +%s)
+          age_days=$(( (now_ts - last_ts) / 86400 ))
+          if [ "$age_days" -ge 14 ]; then
+            echo "last_heartbeat_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)" > .github/automation_heartbeat
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add .github/automation_heartbeat
+            git commit -m "chore: keep scheduled automation active [skip ci]"
+            git push
+          fi
