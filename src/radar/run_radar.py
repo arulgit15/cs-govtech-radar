@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 from datetime import datetime, timezone
 import json
 import logging
+import os
 import re
 import time
 
@@ -30,10 +32,20 @@ _NON_VACANCY_RE = re.compile(
 )
 
 
-async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12, max_runtime_sec: int = 660) -> list[dict]:
-    """Scan all seeded official portals + verified third-party leads under a safe runtime budget."""
+async def run_radar(
+    max_orgs: int = 150,
+    max_new_jobs: int = 12,
+    max_runtime_sec: int = 660,
+    vip_only: bool = False,
+) -> list[dict]:
+    """Scan seeded official portals + verified third-party leads under a safe runtime budget."""
     started = time.monotonic()
-    orgs = load_org_master()[:max_orgs]
+    vip_mode = vip_only or get_env("VIP_ONLY", "false").lower() == "true"
+    effective_orgs = min(max_orgs, 25) if vip_mode else max_orgs
+    effective_max_jobs = min(max_new_jobs, 8) if vip_mode else max_new_jobs
+    effective_runtime = min(max_runtime_sec, 240) if vip_mode else max_runtime_sec
+
+    orgs = load_org_master()[:effective_orgs]
     sheets = SheetsClient.from_env_optional()
 
     existing_hashes: set[str] = set()
@@ -46,6 +58,7 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12, max_runtime_sec
 
     auto_min = int(get_env("AUTO_APPROVE_MIN_SCORE", "75") or "0")
     saved_jobs: list[dict] = []
+    breaking_count = 0
     sem = asyncio.Semaphore(8)
 
     async def scan_one(org: dict):
@@ -56,21 +69,25 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12, max_runtime_sec
         asyncio.gather(*(scan_one(o) for o in orgs)),
         fetch_verified_third_party_notices(),
     )
-    # Process top 25 flagship official IT/Space/Defence portals first, then third-party leads, then remaining portals
-    results = list(portal_results[:25]) + third_party_leads + list(portal_results[25:])
+    if vip_mode:
+        # In fast VIP mode, prioritize high-velocity breaking feeds first, then Tier-1 CS portals
+        results = list(third_party_leads) + list(portal_results)
+    else:
+        # Full sweep: flagship Tier-1 portals first, then third-party leads, then remaining portals
+        results = list(portal_results[:25]) + list(third_party_leads) + list(portal_results[25:])
 
     seen_pdf_urls: set[str] = set()
     for org, notice_payload in results:
         notices = notice_payload[1] if isinstance(notice_payload, tuple) and len(notice_payload) == 2 else notice_payload
-        if time.monotonic() - started >= max_runtime_sec:
-            logger.warning("Radar soft timeout (%ds) reached cleanly; saving progress.", max_runtime_sec)
+        if time.monotonic() - started >= effective_runtime:
+            logger.warning("Radar soft timeout (%ds) reached cleanly; saving progress.", effective_runtime)
             break
-        if not notices or len(saved_jobs) >= max_new_jobs:
+        if not notices or len(saved_jobs) >= effective_max_jobs:
             continue
 
         html_hops = 0
         for notice in notices:
-            if len(saved_jobs) >= max_new_jobs:
+            if len(saved_jobs) >= effective_max_jobs:
                 break
 
             if _NON_VACANCY_RE.search(f"{notice.notice_title} {notice.target_url}"):
@@ -190,13 +207,32 @@ async def run_radar(max_orgs: int = 150, max_new_jobs: int = 12, max_runtime_sec
                     elif opp_score >= 70 and priority in ("Standard", "Short_Only"):
                         approval_override = "APPROVED_SHORT"
                 sheets.append_job(job, approval_override=approval_override)
+                if approval_override in ("APPROVED_LONG", "APPROVED_SHORT") and (
+                    opp_score >= 82 or priority == "Immediate"
+                ):
+                    breaking_count += 1
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     out_file = OUTPUT_DIR / "latest_radar_scan.json"
     out_file.write_text(json.dumps(saved_jobs, indent=2), encoding="utf-8")
-    logger.info("Radar completed. Verified CS/IT/Teaching jobs logged: %d", len(saved_jobs))
+
+    gh_out = os.environ.get("GITHUB_OUTPUT")
+    if gh_out:
+        with open(gh_out, "a", encoding="utf-8") as fh:
+            fh.write(f"breaking_alert_ready={'true' if breaking_count > 0 else 'false'}\n")
+            fh.write(f"breaking_count={breaking_count}\n")
+
+    logger.info(
+        "Radar completed (%s). Verified CS/IT/Teaching jobs logged: %d | Breaking alerts: %d",
+        "VIP-FAST" if vip_mode else "FULL",
+        len(saved_jobs),
+        breaking_count,
+    )
     return saved_jobs
 
 
 if __name__ == "__main__":
-    asyncio.run(run_radar())
+    parser = argparse.ArgumentParser(description="CS GovTech Radar Scanner")
+    parser.add_argument("--vip-only", action="store_true", help="Fast scan top 25 Tier-1 portals + breaking feeds")
+    args = parser.parse_args()
+    asyncio.run(run_radar(vip_only=args.vip_only))

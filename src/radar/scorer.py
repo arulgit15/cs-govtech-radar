@@ -109,10 +109,53 @@ def _score_cs_relevance(job: VerifiedJob) -> float:
 
 def _score_org_reputation(job: VerifiedJob) -> float:
     org = job.organization.lower()
-    if any(k in org for k in ("isro", "drdo", "nic", "barc", "rbi", "sebi", "ongc", "iocl", "ntpc", "pgcil", "iit", "cert-in", "cu-chayan")):
+    if any(
+        k in org
+        for k in (
+            "isro",
+            "drdo",
+            "nic",
+            "nielit",
+            "barc",
+            "rbi",
+            "sebi",
+            "ibps",
+            "ssc",
+            "rrb",
+            "upsc",
+            "ongc",
+            "iocl",
+            "ntpc",
+            "pgcil",
+            "iit",
+            "cert-in",
+            "cu-chayan",
+        )
+    ):
         return 10.0
-    if any(k in org for k in ("ibps", "sbi", "nit", "csir", "cdac", "cris", "railtel", "bel", "bis", "upsc", "kvs", "nvs", "hpsc")):
-        return 7.5
+    if any(
+        k in org
+        for k in (
+            "sbi",
+            "kvs",
+            "nvs",
+            "emrs",
+            "dsssb",
+            "nit",
+            "csir",
+            "cdac",
+            "cris",
+            "railtel",
+            "bel",
+            "ecil",
+            "bhel",
+            "sail",
+            "aai",
+            "bis",
+            "hpsc",
+        )
+    ):
+        return 8.0
     return 5.5
 
 

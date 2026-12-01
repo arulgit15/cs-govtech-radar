@@ -183,13 +183,16 @@ def _default_variants(job: VerifiedJob) -> list[ThumbnailVariantSpec]:
 
 def _split_hero_lines(hero_text: str) -> tuple[str, str]:
     clean = " ".join((hero_text or "").strip().split()).upper()
+    for filler in ("RECRUITMENT", "NOTIFICATION", "VACANCIES", "IN INDIA", "OPPORTUNITY"):
+        clean = clean.replace(filler, "").strip()
+    clean = " ".join(clean.split())
     if not clean:
         return "CS / IT", "GOVT JOBS"
-    words = clean.split()
+    words = clean.split()[:5]
     if len(words) == 1:
-        return words[0][:16], "VERIFIED"
-    mid = max(1, len(words) // 2)
-    return " ".join(words[:mid])[:18], " ".join(words[mid:])[:18]
+        return words[0][:14], "VERIFIED"
+    mid = max(1, min(3, len(words) // 2))
+    return " ".join(words[:mid])[:14], " ".join(words[mid : mid + 3])[:14]
 
 
 def _variants_from_concepts(

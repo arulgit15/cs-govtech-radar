@@ -13,6 +13,8 @@ jobs:
   radar-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      actions: write
     steps:
       - uses: actions/checkout@v4
 
@@ -27,6 +29,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run Official CS/IT Radar Scan
+        id: radar
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: gemini-3.5-flash-lite
@@ -37,6 +40,12 @@ jobs:
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           AUTO_APPROVE_MIN_SCORE: "75"
         run: python -m src.radar.run_radar
+
+      - name: Instant Trigger Upload on Breaking Alert
+        if: steps.radar.outputs.breaking_alert_ready == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run 02_produce_and_upload.yml -f breaking_mode=true
 
       - name: Upload Scan JSON Artifact
         if: always()

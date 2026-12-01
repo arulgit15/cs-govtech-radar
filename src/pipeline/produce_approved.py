@@ -202,8 +202,35 @@ async def produce_job_assets(
     return await render_and_upload_package(job, pkg, mode=mode, upload_to_youtube=upload_to_youtube)
 
 
+def _is_breaking_job(job: VerifiedJob, approval_mode: str, breaking_mode: bool) -> bool:
+    """Return True when a live job qualifies for the Breaking emergency upload slot."""
+    if approval_mode != "APPROVED_LONG":
+        return False
+    score = int(getattr(job, "opportunity_score", 0) or 0)
+    if job.recruitment_type == "Permanent" and score >= 86:
+        return True
+    return breaking_mode and (score >= 82 or job.video_priority == "Immediate")
+
+
+async def _try_produce_evergreen(sheets: SheetsClient, label: str) -> Optional[dict]:
+    """Pop next queued Evergreen topic, render Long+Short, upload, and mark done in Sheets."""
+    eg = sheets.get_next_evergreen_topic()
+    if not eg:
+        return None
+    eg_row, topic_rec = eg
+    try:
+        logger.info("%s: producing Evergreen topic %s", label, topic_rec.get("Idea_ID"))
+        syn_job, pkg = generate_evergreen_package(topic_rec)
+        res = await render_and_upload_package(syn_job, pkg, mode="APPROVED_LONG", upload_to_youtube=True)
+        sheets.mark_evergreen_uploaded(eg_row, res["long_url"] or res["short_url"], res["upload_status"])
+        return res
+    except Exception as exc:
+        logger.error("Evergreen item %s failed cleanly: %s", topic_rec.get("Idea_ID"), exc)
+        return None
+
+
 async def run_approved_queue() -> list[dict]:
-    """Run daily hands-off pipeline: Sunday Roundup -> Live Approved Jobs -> Evergreen Fill."""
+    """Run daily hands-off pipeline: Sunday Roundup -> Breaking / Wed-Sat Evergreen -> Live Approved -> Evergreen Fill."""
     sheets = SheetsClient.from_env_optional()
     if not sheets:
         logger.info("Google Sheets not configured; queue skipped.")
@@ -211,8 +238,27 @@ async def run_approved_queue() -> list[dict]:
 
     max_daily_long = max(1, int(get_env("MAX_DAILY_LONG", "1") or "1"))
     max_daily_total = max_daily_long * 2  # Each Long pairs with 1 Short; Shorts take 1 slot each
+    breaking_mode = get_env("BREAKING_MODE", "false").lower() == "true"
     already_uploaded_today = count_today_channel_uploads()
     remaining_slots = max(0, max_daily_total - already_uploaded_today)
+
+    approved = sheets.get_approved_jobs()
+    approved.sort(
+        key=lambda item: (
+            0 if item[2] == "APPROVED_LONG" else 1,
+            -int(getattr(item[1], "opportunity_score", 0) or 0),
+        )
+    )
+    has_breaking_job = any(_is_breaking_job(job, mode, breaking_mode) for _, job, mode in approved)
+
+    # Allow at most +1 emergency Breaking pair (2 slots) per day above base cap so afternoon Tier-1 releases never wait
+    if remaining_slots < 2 and has_breaking_job and already_uploaded_today < max_daily_total + 2:
+        logger.info(
+            "Opening emergency Breaking Alert slot (uploaded_today=%d, base_cap=%d).",
+            already_uploaded_today,
+            max_daily_total,
+        )
+        remaining_slots = 2
 
     if remaining_slots <= 0:
         logger.info("Daily upload cap reached (%d/%d uploads today on YouTube); skipping run.", already_uploaded_today, max_daily_total)
@@ -220,6 +266,7 @@ async def run_approved_queue() -> list[dict]:
 
     results: list[dict] = []
     ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+    auto_evergreen = get_env("AUTO_FILL_EVERGREEN", "true").lower() == "true"
 
     # 1. Sunday Weekly CS Recruitment Radar (weekday() == 6)
     if ist_now.weekday() == 6 and remaining_slots >= 2:
@@ -243,9 +290,15 @@ async def run_approved_queue() -> list[dict]:
                 results.append(res)
                 remaining_slots -= 2
 
+    # 1b. Scheduled Evergreen Search-Magnet Days (Wed=2, Sat=5) when no breaking Tier-1 job is waiting & today is fresh
+    is_scheduled_eg_day = ist_now.weekday() in (2, 5)
+    if auto_evergreen and is_scheduled_eg_day and not has_breaking_job and already_uploaded_today == 0 and remaining_slots >= 2:
+        eg_res = await _try_produce_evergreen(sheets, "Scheduled Search-Magnet Evergreen Day")
+        if eg_res:
+            results.append(eg_res)
+            remaining_slots -= 2
+
     # 2. Live Verified Approved Jobs (Always process APPROVED_LONG before APPROVED_SHORT so a 1-slot Short never strands a 2-slot Long pair)
-    approved = sheets.get_approved_jobs()
-    approved.sort(key=lambda item: 0 if item[2] == "APPROVED_LONG" else 1)
     for row_num, job, approval_mode in approved:
         needed_slots = 2 if approval_mode == "APPROVED_LONG" else 1
         if remaining_slots < needed_slots:
@@ -268,19 +321,11 @@ async def run_approved_queue() -> list[dict]:
             logger.error("Skipped %s due to strict AI/render error (will retry next run): %s", job.job_id, exc)
 
     # 3. Auto-Fill Empty Slot from Evergreen_Queue
-    auto_evergreen = get_env("AUTO_FILL_EVERGREEN", "true").lower() == "true"
     if auto_evergreen and remaining_slots >= 2:
-        eg = sheets.get_next_evergreen_topic()
-        if eg:
-            eg_row, topic_rec = eg
-            try:
-                syn_job, pkg = generate_evergreen_package(topic_rec)
-                res = await render_and_upload_package(syn_job, pkg, mode="APPROVED_LONG", upload_to_youtube=True)
-                sheets.mark_evergreen_uploaded(eg_row, res["long_url"] or res["short_url"], res["upload_status"])
-                results.append(res)
-                remaining_slots -= 2
-            except Exception as exc:
-                logger.error("Evergreen item %s failed cleanly: %s", topic_rec.get("Idea_ID"), exc)
+        eg_res = await _try_produce_evergreen(sheets, "Evergreen Fallback Slot")
+        if eg_res:
+            results.append(eg_res)
+            remaining_slots -= 2
 
     return results
 

@@ -200,7 +200,13 @@ def build_seo_short_metadata(
         core = core[:64].rsplit(" ", 1)[0].strip(" -|:")
     short_title = f"{core} #Shorts"
 
-    bridge = f"Full Official Breakdown, Eligibility & PDFs: {long_url}\n\n" if long_url else ""
+    long_title = pick_search_first_title(job, pkg, max_len=65)
+    bridge = (
+        f"Watch Full Syllabus & Eligibility Breakdown: {long_url}\n"
+        f"On Mobile? Tap Related Video or Search: {long_title}\n\n"
+        if long_url
+        else f"Search Channel for Full Syllabus Breakdown: {long_title}\n\n"
+    )
     summary = (pkg.short_scenes[0].narration if pkg.short_scenes else pkg.description[:180]).strip()
     links_block = _official_links_block(job, sanitize_url_newlines(pkg.description))
     hashtags = _normalize_hashtags(pkg.hashtags, extra=("Shorts", "CSGovtJobs", "ITJobs", "BTechCSE"))
@@ -210,7 +216,7 @@ def build_seo_short_metadata(
     )[:4900]
 
     comment = (
-        f"{f'Watch Full Breakdown + Degree Matrix: {long_url}' + chr(10) + chr(10) if long_url else ''}"
+        f"{f'Full Syllabus & Cutoff Breakdown: {long_url} (Search: {long_title})' + chr(10) + chr(10) if long_url else ''}"
         f"{links_block}\n\n"
         f"Comment your degree (BTech / MCA / BCA / BSc) for matching CS alerts!"
     )[:9000]

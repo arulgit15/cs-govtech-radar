@@ -1,0 +1,46 @@
+name: 01b VIP Breaking CS Radar
+
+on:
+  schedule:
+    - cron: "7,37 3-15 * * *"  # Every 30 mins ~09:07 AM - 09:07 PM IST (off-peak minutes)
+  workflow_dispatch:
+
+concurrency:
+  group: vip-breaking-radar-lock
+  cancel-in-progress: false
+
+jobs:
+  vip-radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Python dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Fast Scan Tier-1 CS Portals & Official Breaking Feeds
+        id: vip_radar
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-3.5-flash-lite
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          AUTO_APPROVE_MIN_SCORE: "75"
+          VIP_ONLY: "true"
+        run: python -m src.radar.run_radar --vip-only
+
+      - name: Instant Dispatch Upload on Breaking CS Job
+        if: steps.vip_radar.outputs.breaking_alert_ready == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run 02_produce_and_upload.yml -f breaking_mode=true

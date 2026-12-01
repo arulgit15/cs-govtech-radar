@@ -13,6 +13,11 @@ on:
         required: false
         default: "1"
         type: string
+      breaking_mode:
+        description: "Allow +1 emergency Breaking slot today when Tier-1 Permanent CS alert drops"
+        required: false
+        default: "false"
+        type: string
 
 concurrency:
   group: produce-and-upload-lock
@@ -71,6 +76,7 @@ jobs:
           STRICT_AI_ONLY: "true"
           AUTO_FILL_EVERGREEN: "true"
           MAX_DAILY_LONG: ${{ inputs.max_daily_long || '1' }}
+          BREAKING_MODE: ${{ inputs.breaking_mode || 'false' }}
         run: python -m src.pipeline.produce_approved
 
       - name: Upload Rendered Media Artifacts (Preview Backup)

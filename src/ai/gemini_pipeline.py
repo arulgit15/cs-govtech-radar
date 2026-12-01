@@ -332,18 +332,29 @@ You are the lead scriptwriter and SEO strategist for "CS GovTech Radar" (@CSGovT
 Produce a complete VideoPackage JSON from ONLY this verified job object (never invent facts, seats, or dates):
 {job.model_dump_json(indent=2)}
 
-SCRIPT, TTS SPEECH, ENGAGEMENT & SEO RULES:
-1. Hook in first 5-8 seconds: start mid-action with organization + post + Permanent/Contractual + key degree/No-GATE hook. Zero slow channel intros.
-2. WRITE FOR THE EAR (Natural Spoken TTS): Use crisp 8-15 word sentences, natural commas, question marks, and exclamation pauses. Always write "CS GovTech Radar" with spaces (never "CSGovTechRadar"). Never put markdown symbols, emojis, or raw URLs inside `narration`.
-3. Produce 6-8 `long_scenes` covering all 17 points: Overview, Vacancies, Exact Degree Matrix, Fresher/Experience/Age, Official Salary + labeled realistic estimate, Selection & Syllabus, Dates & Fee, Rejection Traps, and Who Should Apply / Skip Verdict.
+SCRIPT, TTS SPEECH, RETENTION & SEO RULES:
+1. Hook in first 5-8 seconds: start mid-action with organization + post + Permanent/Contractual + key degree/No-GATE hook. Zero slow channel intros or "Welcome to...".
+2. WRITE FOR THE EAR (Natural Spoken TTS): Use crisp 8-15 word spoken sentences, natural commas, question marks, and exclamation pauses. Always write "CS GovTech Radar" with spaces (never "CSGovTechRadar"). Never put markdown symbols, emojis, or raw URLs inside `narration`.
+3. RETENTION DEPTH (4.5-6.5 MINUTES): Produce 8-10 rich `long_scenes` (70-100 spoken words each) covering all 17 points deeply:
+   - Cold Hook & Core Opportunity
+   - Organization & Role Impact (why this post matters)
+   - Exact CS/IT Degree Equivalence Matrix (BTech/MCA/BCA/BSc/Diploma clauses)
+   - Experience, Age Limit & Relaxation Rules
+   - Official Pay Scale + City-Wise Realistic In-Hand Salary & Perks Breakdown
+   - Selection Stages, Written Weightage & Cut-Off Context
+   - Subject-Wise CSE/IT Syllabus Focus & 30-Day Preparation Plan
+   - Crucial Dates, Fee, Common Form-Rejection Traps & Apply-vs-Skip Verdict
 4. NATURAL ENGAGEMENT CTAs:
    - Right after the Degree Matrix scene, ask viewers to Like if their degree qualifies and Comment their degree (1=BTech, 2=MCA, 3=BCA/BSc).
-   - In the final scene, end with a warm Subscribe CTA for the Sunday Weekly CS Recruitment Radar.
-5. SHORTS RETENTION (3-4 punchy `short_scenes`, total 28-40s): Scene 1 MUST open with a 2-second pattern-interrupt stat/eligibility hook ("No GATE needed..." or "Last Date closing..."), Scene 2-3 deliver Eligibility/Pay/Last Date fast, final card points viewers to the Full Breakdown link in description.
-6. SEARCH-FIRST SEO:
-   - Generate `recommended_title` and 10 `seo_titles` under 65 characters each with the exact searched keyword FIRST (e.g. "ISRO Scientist CS 2026 | ..."). NEVER start titles with "CS GovTech Radar:".
+   - In the final scene, end with a warm Subscribe CTA for the Sunday Weekly CS Recruitment Radar and mention playlists for more No-GATE CS guides.
+5. SHORTS SCROLL-STOPPER (3-4 punchy `short_scenes`, total 25-36s):
+   - Scene 1 MUST stop thumb-scrolling in 1.5 seconds (max 12 spoken words opening directly with target degree + salary/No-GATE benefit, NEVER slow intros or full organization names!). Keep `headline` <= 4 bold words and `highlight_badge` <= 3 words.
+   - Scene 2-3 deliver Vacancy, Degree Filter & Last Date rapidly.
+   - Final Short scene tells mobile viewers verbatim to check our channel's latest Long-Form breakdown video (by keyword title) + comment their degree, since Shorts links aren't clickable on mobile.
+6. SEARCH-FIRST SEO & MOBILE THUMBNAILS:
+   - Generate `recommended_title` and 10 `seo_titles` under 65 characters each with the exact searched keyword FIRST (e.g. "NIC Scientist-B CS 2026 | ..."). NEVER start titles with "CS GovTech Radar:".
    - In `description` and `pinned_comment`, put every URL on its OWN separate line with newline breaks so adjacent words never stick to URLs.
-   - Provide `chapters`, 4-5 `hashtags`, `community_post`, and 3 `thumbnail_concepts` using 3 different archetypes from: DEGREE_MATRIX, HERO_STAMP, SPLIT_COMPARISON, CLAUSE_ZOOM, SECTOR_SCENE.
+   - Provide `chapters`, 4-5 `hashtags`, `community_post`, and 3 `thumbnail_concepts` using 3 different archetypes from: DEGREE_MATRIX, HERO_STAMP, SPLIT_COMPARISON, CLAUSE_ZOOM, SECTOR_SCENE with ultra-short 2-4 word high-contrast `hero_text`.
 """
     try:
         raw_json = _generate_with_retry(client, prompt, VideoPackage, temperature=0.35)
@@ -402,11 +413,11 @@ Target Audience: {audience}
 Suggested Title Anchor: {suggested_title}
 
 RULES:
-1. Do NOT invent fake active job openings or fake current vacancies; teach the real structural paths, recurring organizations (ISRO, NIC, DRDO, BARC, IBPS SO, SEBI, IITs, CU-Chayan, State PSCs), legal degree equivalence rules, and actionable preparation roadmaps.
+1. Do NOT invent fake active job openings or fake current vacancies; teach the real structural paths, recurring organizations (ISRO, NIC, NIELIT, DRDO, BARC, IBPS SO IT, SEBI, SSC, RRB JE IT, KVS/DSSSB PGT CS, IITs, CU-Chayan, State PSCs), legal degree equivalence rules, realistic pay/cutoff context, and actionable 90-day preparation roadmaps.
 2. WRITE FOR THE EAR: Crisp 8-15 word spoken Indian-English sentences with commas, question marks, and exclamation pauses; always write "CS GovTech Radar" with spaces (never "CSGovTechRadar"). Never put markdown/emojis/raw URLs inside `narration`.
-3. Produce 6-8 structured `long_scenes` (5-sec cold HOOK -> Core Framework -> Degree/Org Breakdown -> Pay/Selection Reality -> Mistakes to Avoid -> 90-Day Action Plan) + natural Like/Comment/Subscribe CTAs.
-4. Produce 3-4 punchy `short_scenes` (28-40s total) opening with a 2-second stat/eligibility hook and directing viewers to the full guide link in the description.
-5. Make `recommended_title` and 10 `seo_titles` <= 65 chars starting with exact searched keywords (NEVER starting with "CS GovTech Radar:"). Put every URL on its own separate newline in `description` & `pinned_comment`, plus chapters, 4-5 hashtags, community_post, and 3 distinct thumbnail concepts.
+3. RETENTION MASTERCLASS (5-7 MINUTES): Produce 8-10 structured `long_scenes` (70-100 spoken words each): 5-sec cold HOOK -> Core Career Map -> Degree-by-Degree Eligibility (BTech/MCA/BCA/BSc/Diploma) -> Top Recruiting Orgs -> In-Hand Salary & Promotion Reality -> Syllabus & Exam Pattern -> Mistakes to Avoid -> 90-Day Action Plan + Like/Comment/Subscribe CTAs.
+4. SHORTS SCROLL-STOPPER (3-4 punchy `short_scenes`, 25-36s total): Scene 1 opens inside 1.5 seconds (<= 12 words, shocking career fact or degree hook, NO "Welcome"); keep headlines <= 4 words and badges <= 3 words, telling viewers to search the channel for the full guide.
+5. Make `recommended_title` and 10 `seo_titles` <= 65 chars starting with exact high-search keywords (NEVER starting with "CS GovTech Radar:"). Put every URL on its own separate newline in `description` & `pinned_comment`, plus chapters, 4-5 hashtags, community_post, and 3 distinct thumbnail concepts (2-4 word `hero_text`).
 """
     raw_json = _generate_with_retry(client, prompt, VideoPackage, temperature=0.4)
     pkg = VideoPackage.model_validate_json(raw_json)

@@ -195,3 +195,28 @@ def test_short_acronym_title_and_playlist_409_retry_and_queue_priority(monkeypat
     out = asyncio.run(pa.run_approved_queue())
     assert len(out) == 1
     assert order == ["APPROVED_LONG:LONG-1"]
+
+    # Verify Breaking override bypasses full 2-slot daily cap when Tier-1 Permanent CS job drops
+    breaking_job = _sample_job().model_copy(
+        update={"job_id": "NIC-BREAK-1", "recruitment_type": "Permanent", "opportunity_score": 90, "video_priority": "Immediate"}
+    )
+
+    class _BreakingSheets(_FakeSheets):
+        def get_approved_jobs(self):
+            return [(5, breaking_job, "APPROVED_LONG")]
+
+    monkeypatch.setattr(pa.SheetsClient, "from_env_optional", classmethod(lambda cls: _BreakingSheets()))
+    monkeypatch.setattr(pa, "count_today_channel_uploads", lambda: 2)
+    monkeypatch.setenv("BREAKING_MODE", "true")
+    order.clear()
+    out_breaking = asyncio.run(pa.run_approved_queue())
+    assert len(out_breaking) == 1
+    assert order == ["APPROVED_LONG:NIC-BREAK-1"]
+
+    # Verify mobile thumbnail line clamp & Short mobile search-cue CTA
+    from src.thumbnails.generate_thumbnails import _split_hero_lines
+
+    l1, l2 = _split_hero_lines("NIC RECRUITMENT NOTIFICATION IN INDIA NO GATE")
+    assert len(l1) <= 14 and len(l2) <= 14
+    short_with_cue = build_seo_short_metadata(breaking_job, pkg, long_url="https://youtu.be/abc123")
+    assert "On Mobile? Tap Related Video or Search:" in short_with_cue["description"]
