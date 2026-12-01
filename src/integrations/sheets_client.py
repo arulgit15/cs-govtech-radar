@@ -276,7 +276,7 @@ class SheetsClient:
             status = str(rec.get("Approval_Status", "")).strip().upper()
             upload = str(rec.get("Upload_Status", "")).strip()
             update_st = str(rec.get("Update_Status", "")).strip()
-            if status in ("APPROVED_LONG", "APPROVED_SHORT") and upload in ("", "Not_Uploaded") and update_st != "Closed":
+            if status in ("APPROVED_LONG", "APPROVED_SHORT") and upload in ("", "Not_Uploaded", "Rendered_Local", "Upload_Failed_Retry") and update_st != "Closed":
                 raw_json = str(rec.get("Raw_JSON", "")).strip()
                 if raw_json:
                     job = VerifiedJob.model_validate_json(raw_json)

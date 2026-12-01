@@ -38,7 +38,7 @@ jobs:
         run: python -m src.pipeline.sync_lifecycle
 
       - name: Prevent GitHub 60-Day Cron Auto-Pause
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
           last_ts=$(git log -1 --format=%ct || echo 0)
           now_ts=$(date -u +%s)

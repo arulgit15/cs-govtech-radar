@@ -155,27 +155,38 @@ async def render_and_upload_package(
                 actual_states.append(st_long)
 
             short_meta = build_seo_short_metadata(job, final_pkg, long_url=long_url)
-            short_url, st_short = upload_video(
-                video_path=short_mp4,
-                title=short_meta["title"],
-                description=short_meta["description"],
-                tags=short_meta["tags"],
-                thumbnail_path=None,
-                srt_path=short_srt,
-                comment_text=short_meta["pinned_comment"],
-                privacy_status=target_privacy,
-                playlist_title=pick_playlist_title(job, is_short=True),
-            )
-            actual_states.append(st_short)
+            try:
+                short_url, st_short = upload_video(
+                    video_path=short_mp4,
+                    title=short_meta["title"],
+                    description=short_meta["description"],
+                    tags=short_meta["tags"],
+                    thumbnail_path=None,
+                    srt_path=short_srt,
+                    comment_text=short_meta["pinned_comment"],
+                    privacy_status=target_privacy,
+                    playlist_title=pick_playlist_title(job, is_short=True),
+                )
+                actual_states.append(st_short)
+            except Exception as short_exc:
+                if long_url:
+                    logger.warning("Short upload failed after Long succeeded (%s): %s", job.job_id, short_exc)
+                else:
+                    raise
 
-            if all(s == "public" for s in actual_states):
+            if actual_states and all(s == "public" for s in actual_states) and (short_url or mode != "APPROVED_LONG"):
                 upload_status = "Published_Public"
+            elif long_url and not short_url:
+                upload_status = "Partial_Long_Only"
             elif target_privacy == "public" and any(s == "private" for s in actual_states):
                 upload_status = "Uploaded_Private_Audit_Required"
-            else:
+            elif actual_states:
                 upload_status = f"Uploaded_{actual_states[0].title()}"
+            else:
+                upload_status = "Upload_Failed_Retry"
         except Exception as exc:
-            logger.warning("YouTube upload skipped/failed (%s); outputs saved locally.", exc)
+            logger.warning("YouTube upload skipped/failed (%s); marked for automatic retry.", exc)
+            upload_status = "Upload_Failed_Retry"
 
     primary_meta = long_meta if mode == "APPROVED_LONG" else short_meta
     return {
@@ -213,7 +224,7 @@ def _is_breaking_job(job: VerifiedJob, approval_mode: str, breaking_mode: bool) 
 
 
 async def _try_produce_evergreen(sheets: SheetsClient, label: str) -> Optional[dict]:
-    """Pop next queued Evergreen topic, render Long+Short, upload, and mark done in Sheets."""
+    """Pop next queued Evergreen topic, render Long+Short, upload, and mark done ONLY when uploaded."""
     eg = sheets.get_next_evergreen_topic()
     if not eg:
         return None
@@ -222,10 +233,14 @@ async def _try_produce_evergreen(sheets: SheetsClient, label: str) -> Optional[d
         logger.info("%s: producing Evergreen topic %s", label, topic_rec.get("Idea_ID"))
         syn_job, pkg = generate_evergreen_package(topic_rec)
         res = await render_and_upload_package(syn_job, pkg, mode="APPROVED_LONG", upload_to_youtube=True)
-        sheets.mark_evergreen_uploaded(eg_row, res["long_url"] or res["short_url"], res["upload_status"])
-        return res
+        uploaded_url = res.get("long_url") or res.get("short_url")
+        if uploaded_url:
+            sheets.mark_evergreen_uploaded(eg_row, uploaded_url, res["upload_status"])
+            return res
+        logger.warning("Evergreen %s did not upload (%s); keeping QUEUED for next retry.", topic_rec.get("Idea_ID"), res.get("upload_status"))
+        return None
     except Exception as exc:
-        logger.error("Evergreen item %s failed cleanly: %s", topic_rec.get("Idea_ID"), exc)
+        logger.error("Evergreen item %s failed cleanly (stays QUEUED): %s", topic_rec.get("Idea_ID"), exc)
         return None
 
 
@@ -313,8 +328,9 @@ async def run_approved_queue() -> list[dict]:
                 short_url=res["short_url"],
                 upload_status=res["upload_status"],
             )
-            results.append(res)
-            remaining_slots -= needed_slots
+            if res.get("long_url") or res.get("short_url"):
+                results.append(res)
+                remaining_slots -= needed_slots
             if remaining_slots <= 0:
                 break
         except Exception as exc:

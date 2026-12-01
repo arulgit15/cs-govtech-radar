@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Optional
 
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 
 from src.config import get_env
+
+logger = logging.getLogger(__name__)
 
 TOKEN_URI = "https://oauth2.googleapis.com/token"
 
@@ -38,5 +41,13 @@ def get_google_oauth_credentials() -> Optional[Credentials]:
         client_id=client_id,
         client_secret=client_secret,
     )
-    creds.refresh(Request())
+    try:
+        creds.refresh(Request())
+    except Exception as exc:
+        logger.error(
+            "Google OAuth refresh failed (%s). If OAuth Consent Screen is still in 'Testing' mode, "
+            "switch it to 'In Production' in Google Cloud Console and refresh YOUTUBE_REFRESH_TOKEN.",
+            exc,
+        )
+        raise
     return creds

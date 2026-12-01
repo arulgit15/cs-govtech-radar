@@ -184,7 +184,7 @@ def test_short_acronym_title_and_playlist_409_retry_and_queue_priority(monkeypat
 
     async def _fake_produce(job, mode="APPROVED_LONG", upload_to_youtube=True):
         order.append(f"{mode}:{job.job_id}")
-        return {"job_id": job.job_id, "recommended_title": "t", "pinned_comment": "c", "long_url": "", "short_url": "", "upload_status": "Published_Public"}
+        return {"job_id": job.job_id, "recommended_title": "t", "pinned_comment": "c", "long_url": "https://youtu.be/mockL", "short_url": "https://youtu.be/mockS", "upload_status": "Published_Public"}
 
     monkeypatch.setattr(pa.SheetsClient, "from_env_optional", classmethod(lambda cls: _FakeSheets()))
     monkeypatch.setattr(pa, "count_today_channel_uploads", lambda: 0)
@@ -224,3 +224,65 @@ def test_short_acronym_title_and_playlist_409_retry_and_queue_priority(monkeypat
     eg_job = _sample_job().model_copy(update={"organization": "CS GovTech Radar Guide"})
     eg_meta = build_seo_short_metadata(eg_job, pkg)
     assert not eg_meta["title"].startswith("CS GovTech Radar")
+
+
+def test_failed_upload_keeps_retry_eligibility(monkeypatch):
+    import asyncio
+    from datetime import date, timedelta
+    from src.integrations.sheets_client import JOBS_HEADERS, SheetsClient
+    from src.pipeline import produce_approved as pa
+
+    future_dl = (date.today() + timedelta(days=15)).isoformat()
+    eg_marked = []
+
+    class _RetrySheets:
+        def has_job_id(self, _):
+            return True
+
+        def get_approved_jobs(self):
+            return []
+
+        def get_next_evergreen_topic(self):
+            return (2, {"Idea_ID": "EG-TEST", "Topic": "No GATE CS Jobs"})
+
+        def mark_evergreen_uploaded(self, *args):
+            eg_marked.append(args)
+
+    async def _failed_render(*_args, **_kwargs):
+        return {
+            "job_id": "EG-TEST",
+            "recommended_title": "t",
+            "pinned_comment": "c",
+            "long_url": "",
+            "short_url": "",
+            "upload_status": "Upload_Failed_Retry",
+        }
+
+    monkeypatch.setattr(pa, "render_and_upload_package", _failed_render)
+    monkeypatch.setattr(pa, "generate_evergreen_package", lambda rec: (_sample_job().model_copy(update={"job_id": "EG-TEST"}), build_deterministic_video_package(_sample_job())))
+    res = asyncio.run(pa._try_produce_evergreen(_RetrySheets(), "RetryTest"))
+    assert res is None
+    assert eg_marked == []  # Never marks Evergreen done when YouTube upload failed
+
+    # Also verify get_approved_jobs picks up Upload_Failed_Retry and Rendered_Local rows
+    row_dict = {h: "" for h in JOBS_HEADERS}
+    row_dict.update(
+        {
+            "Job_ID": "RETRY-1",
+            "Organization": "NIC",
+            "Job_Title": "Scientist-B",
+            "Deadline": future_dl,
+            "Approval_Status": "APPROVED_LONG",
+            "Upload_Status": "Upload_Failed_Retry",
+            "Update_Status": "Active",
+        }
+    )
+
+    class _FakeWS:
+        def get_all_records(self):
+            return [row_dict]
+
+    fake_client = SheetsClient.__new__(SheetsClient)
+    monkeypatch.setattr(fake_client, "_ensure_tab", lambda *a: _FakeWS())
+    requeued = fake_client.get_approved_jobs()
+    assert len(requeued) == 1 and requeued[0][1].job_id == "RETRY-1"
