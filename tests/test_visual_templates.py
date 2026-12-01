@@ -220,3 +220,7 @@ def test_short_acronym_title_and_playlist_409_retry_and_queue_priority(monkeypat
     assert len(l1) <= 14 and len(l2) <= 14
     short_with_cue = build_seo_short_metadata(breaking_job, pkg, long_url="https://youtu.be/abc123")
     assert "On Mobile? Tap Related Video or Search:" in short_with_cue["description"]
+    assert "example.com" not in sanitize_url_newlines("Links:\nhttps://csgovtechradar.example.com/res\nhttps://www.ncs.gov.in/")
+    eg_job = _sample_job().model_copy(update={"organization": "CS GovTech Radar Guide"})
+    eg_meta = build_seo_short_metadata(eg_job, pkg)
+    assert not eg_meta["title"].startswith("CS GovTech Radar")

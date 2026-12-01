@@ -18,15 +18,23 @@ _BARE_URL_RE = re.compile(r"https?://[^\s<>]+")
 
 
 def sanitize_url_newlines(text: str) -> str:
-    """Prevent words from gluing onto official URLs so YouTube links stay valid."""
+    """Prevent words from gluing onto official URLs and strip hallucinated placeholder domains."""
     if not text:
         return ""
-    fixed = _GLUED_URL_SUFFIX_RE.sub(r"\1\n", text)
+    # Strip fake placeholder URLs sometimes invented by LLMs
+    cleaned = re.sub(
+        r"https?://[^\s<>]*?(?:example\.com|example\.org|yourdomain\.|yourwebsite\.|localhost)[^\s<>]*",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    fixed = _GLUED_URL_SUFFIX_RE.sub(r"\1\n", cleaned)
     # Strip trailing punctuation glued onto URLs by prose
     lines = []
     for line in fixed.splitlines():
         clean_line = re.sub(r"(https?://\S+?)[.,;]+(?=\s|$)", r"\1", line.strip())
-        lines.append(clean_line)
+        if clean_line or (lines and lines[-1] != ""):
+            lines.append(clean_line)
     return "\n".join(lines).strip()
 
 
@@ -191,7 +199,8 @@ def build_seo_short_metadata(
     org_short = _short_org_label(job.organization)
     full_org = job.organization.split("(")[0].strip()
     raw_head = (pkg.short_scenes[0].headline if pkg.short_scenes else job.job_title).strip()
-    if org_short.lower() in raw_head.lower() or full_org.lower() in raw_head.lower():
+    is_synthetic_brand = org_short.lower().startswith("cs govtech") or full_org.lower().startswith("cs govtech")
+    if is_synthetic_brand or org_short.lower() in raw_head.lower() or full_org.lower() in raw_head.lower():
         core = raw_head
     else:
         core = f"{org_short}: {raw_head}"

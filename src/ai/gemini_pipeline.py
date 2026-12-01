@@ -326,10 +326,13 @@ def generate_video_package(job: VerifiedJob) -> VideoPackage:
             raise RuntimeError("STRICT_AI_ONLY=true but GEMINI_API_KEY is missing.")
         return build_deterministic_video_package(job)
 
+    cur_date = today_ist().isoformat()
+    cur_year = today_ist().year
     prompt = f"""
 You are the lead scriptwriter and SEO strategist for "CS GovTech Radar" (@CSGovTechRadar), an authoritative Indian English YouTube channel for CS, IT, BTech, MCA, BCA, BSc/MSc CS, Diploma, CS Teaching, and CS Research aspirants.
+Today's Date: {cur_date} (Current Year: {cur_year}).
 
-Produce a complete VideoPackage JSON from ONLY this verified job object (never invent facts, seats, or dates):
+Produce a complete VideoPackage JSON from ONLY this verified job object (never invent facts, seats, dates, or placeholder URLs like example.com):
 {job.model_dump_json(indent=2)}
 
 SCRIPT, TTS SPEECH, RETENTION & SEO RULES:
@@ -402,8 +405,11 @@ def generate_evergreen_package(topic_row: dict[str, Any]) -> tuple[VerifiedJob, 
             raise RuntimeError("STRICT_AI_ONLY=true but GEMINI_API_KEY is missing for Evergreen.")
         return synthetic_job, build_deterministic_video_package(synthetic_job)
 
+    cur_date = today_ist().isoformat()
+    cur_year = today_ist().year
     prompt = f"""
 You are the senior CS career strategist for "CS GovTech Radar" (@CSGovTechRadar).
+Today's Date: {cur_date} (Current Year: {cur_year}). Always reference {cur_year} (NEVER 2024 or 2025) in titles and scripts, and NEVER invent fake/placeholder URLs such as example.com.
 Write a complete, deeply practical, non-generic YouTube VideoPackage JSON for this Evergreen Indian CS/IT Government Career topic:
 
 Idea ID: {idea_id}
