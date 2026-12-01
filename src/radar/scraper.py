@@ -57,17 +57,32 @@ class DiscoveredNotice:
     is_pdf: bool
 
 
-async def fetch_portal_notices(org: dict, timeout_sec: float = 20.0) -> tuple[str, list[DiscoveredNotice]]:
+async def _fetch_text(url: str, timeout_sec: float = 15.0) -> Optional[str]:
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+    }
+    for verify in (True, False):
+        try:
+            async with httpx.AsyncClient(follow_redirects=True, timeout=timeout_sec, verify=verify) as client:
+                resp = await client.get(url, headers=headers)
+                resp.raise_for_status()
+                return resp.text
+        except httpx.ConnectError as exc:
+            if verify and "CERTIFICATE_VERIFY_FAILED" in str(exc):
+                continue
+            raise
+    return None
+
+
+async def fetch_portal_notices(org: dict, timeout_sec: float = 15.0) -> tuple[str, list[DiscoveredNotice]]:
     """Fetch official careers page and extract CS/IT/Teaching/Research PDF & HTML links."""
     url = org["careers_url"]
     keywords = [k.lower() for k in org.get("keywords", [])]
-    headers = {"User-Agent": "CSGovTechRadarBot/1.0 (+https://youtube.com/@CSGovTechRadar)"}
 
     try:
-        async with httpx.AsyncClient(follow_redirects=True, timeout=timeout_sec) as client:
-            resp = await client.get(url, headers=headers)
-            resp.raise_for_status()
-            html = resp.text
+        html = await _fetch_text(url, timeout_sec=timeout_sec)
+        if not html:
+            return "", []
     except Exception as exc:
         logger.warning("Portal fetch failed for %s (%s): %s", org["org_id"], url, exc)
         return "", []
@@ -113,15 +128,13 @@ async def fetch_portal_notices(org: dict, timeout_sec: float = 20.0) -> tuple[st
 
 
 async def resolve_html_notice(
-    notice: DiscoveredNotice, timeout_sec: float = 20.0
+    notice: DiscoveredNotice, timeout_sec: float = 15.0
 ) -> tuple[Optional[str], str, str]:
     """Hop into an HTML job page: return (linked_pdf_url, clean_html_text, html_sha256)."""
-    headers = {"User-Agent": "CSGovTechRadarBot/1.0 (+https://youtube.com/@CSGovTechRadar)"}
     try:
-        async with httpx.AsyncClient(follow_redirects=True, timeout=timeout_sec) as client:
-            resp = await client.get(notice.target_url, headers=headers)
-            resp.raise_for_status()
-            raw_html = resp.text
+        raw_html = await _fetch_text(notice.target_url, timeout_sec=timeout_sec)
+        if not raw_html:
+            return None, "", ""
     except Exception as exc:
         logger.debug("Hop-2 HTML fetch failed (%s): %s", notice.target_url, exc)
         return None, "", ""

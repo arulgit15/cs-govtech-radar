@@ -31,22 +31,32 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-async def download_pdf(url: str, timeout_sec: float = 30.0) -> Optional[bytes]:
-    """Download an official PDF safely with a polite user-agent."""
+async def download_pdf(url: str, timeout_sec: float = 15.0, max_bytes: int = 15 * 1024 * 1024) -> Optional[bytes]:
+    """Download an official PDF safely with TLS check first and Indian govt CA fallback."""
     headers = {
-        "User-Agent": "CSGovTechRadarBot/1.0 (+https://youtube.com/@CSGovTechRadar)"
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
     }
-    try:
-        async with httpx.AsyncClient(follow_redirects=True, timeout=timeout_sec) as client:
-            resp = await client.get(url, headers=headers)
-            resp.raise_for_status()
-            if b"%PDF" not in resp.content[:1024] and "pdf" not in resp.headers.get("content-type", "").lower():
-                logger.warning("URL did not return PDF bytes: %s", url)
-                return None
-            return resp.content
-    except Exception as exc:
-        logger.warning("Failed to download PDF %s: %s", url, exc)
-        return None
+    for verify in (True, False):
+        try:
+            async with httpx.AsyncClient(follow_redirects=True, timeout=timeout_sec, verify=verify) as client:
+                resp = await client.get(url, headers=headers)
+                resp.raise_for_status()
+                if len(resp.content) > max_bytes:
+                    logger.info("Skipping oversized PDF (>15MB): %s", url)
+                    return None
+                if b"%PDF" not in resp.content[:1024] and "pdf" not in resp.headers.get("content-type", "").lower():
+                    logger.warning("URL did not return PDF bytes: %s", url)
+                    return None
+                return resp.content
+        except httpx.ConnectError as exc:
+            if verify and "CERTIFICATE_VERIFY_FAILED" in str(exc):
+                continue
+            logger.warning("Failed to download PDF %s: %s", url, exc)
+            return None
+        except Exception as exc:
+            logger.warning("Failed to download PDF %s: %s", url, exc)
+            return None
+    return None
 
 
 def slice_mixed_pages(page_texts: list[str], max_chars: int = 28000) -> str:

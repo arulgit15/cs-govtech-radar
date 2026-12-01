@@ -111,6 +111,12 @@ async def _scan_single_feed(
             resp = await client.get(url)
             resp.raise_for_status()
             raw = resp.text
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 403:
+                logger.info("Third-party feed blocked cloud IP (403, skipped): %s", url)
+            else:
+                logger.warning("Third-party feed HTTP %d (%s)", exc.response.status_code, url)
+            return []
         except Exception as exc:
             logger.warning("Third-party feed fetch failed (%s): %s", url, exc)
             return []

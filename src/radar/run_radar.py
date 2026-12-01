@@ -27,7 +27,9 @@ logger = logging.getLogger(__name__)
 _NON_VACANCY_RE = re.compile(
     r"(selection[\s_-]?list|merit[\s_-]?list|final[\s_-]?result|corrigendum|"
     r"tender|admit[\s_-]?card|answer[\s_-]?key|shortlisted[\s_-]?candidates|"
-    r"selected[\s_-]?candidates|wait(?:ing)?[\s_-]?list|provisional[\s_-]?list)",
+    r"selected[\s_-]?candidates|wait(?:ing)?[\s_-]?list|provisional[\s_-]?list|"
+    r"annual[\s_-]?report|corporate[\s_-]?plan|union[\s_-]?budget|interest[\s_-]?rate|"
+    r"co[\s_-]?lending|using[\s_-]?scribe|handbook|hm[\s_-]?manual)",
     re.IGNORECASE,
 )
 

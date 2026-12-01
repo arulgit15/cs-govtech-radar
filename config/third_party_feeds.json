@@ -1,5 +1,26 @@
 [
   {
+    "source_id": "FREEJOBALERT_RSS",
+    "source_name": "FreeJobAlert RSS",
+    "kind": "rss",
+    "url": "https://www.freejobalert.com/feed/",
+    "max_leads": 12
+  },
+  {
+    "source_id": "INDGOVTJOBS_ATOM",
+    "source_name": "IndGovtJobs Atom Feed",
+    "kind": "rss",
+    "url": "https://www.indgovtjobs.in/feeds/posts/default",
+    "max_leads": 12
+  },
+  {
+    "source_id": "PIB_PRESS_RSS",
+    "source_name": "PIB Official Press Releases",
+    "kind": "rss",
+    "url": "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3",
+    "max_leads": 8
+  },
+  {
     "source_id": "CAREERPOWER",
     "source_name": "CareerPower (Govt Jobs Blog)",
     "kind": "html",
@@ -11,27 +32,6 @@
     "source_name": "SarkariResult Latest Jobs",
     "kind": "html",
     "url": "https://www.sarkariresult.com/latestjob/",
-    "max_leads": 10
-  },
-  {
-    "source_id": "PIB_PRESS_RSS",
-    "source_name": "PIB Official Press Releases",
-    "kind": "rss",
-    "url": "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3",
-    "max_leads": 8
-  },
-  {
-    "source_id": "FREEJOBALERT_RSS",
-    "source_name": "FreeJobAlert RSS",
-    "kind": "rss",
-    "url": "https://www.freejobalert.com/feed/",
-    "max_leads": 10
-  },
-  {
-    "source_id": "INDGOVTJOBS_ATOM",
-    "source_name": "IndGovtJobs Atom Feed",
-    "kind": "rss",
-    "url": "https://www.indgovtjobs.in/feeds/posts/default",
     "max_leads": 10
   },
   {
