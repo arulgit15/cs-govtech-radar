@@ -101,6 +101,29 @@ def test_non_cs_job_strictly_rejected():
     assert prio == "Skip_Non_CS"
 
 
+def test_phd_and_tiny_contract_routed_to_short_only():
+    future_dl = (date.today() + timedelta(days=20)).isoformat()
+    phd_prof = VerifiedJob(
+        job_id="TEST-PHD-FAC",
+        organization="IIT Delhi",
+        org_category="IITs",
+        job_title="Assistant Professor (Ph.D. Required in CSE)",
+        has_cs_it_post=True,
+        role_track="Teaching_Faculty",
+        recruitment_type="Permanent",
+        advt_number="IITD/FAC/2026",
+        official_url="https://www.iitd.ac.in/jobs-iitd",
+        vacancy_count="25",
+        degree_matrix=DegreeMatrix(btech_cse="Unclear", btech_it="Unclear", mca="No", msc_cs_it="Unclear", bca="No", equivalence_quote="Ph.D. in CSE required"),
+        fresher_eligible=False,
+        salary="Pay Level-12",
+        deadline=future_dl,
+        source_confidence_score=95,
+    )
+    _, _, prio = score_opportunity(phd_prof)
+    assert prio == "Short_Only"
+
+
 def test_mixed_pdf_slicer_extracts_deep_cs_page_out_of_20_pages():
     pages = [f"--- PAGE {i} ---\nGeneral Agriculture & Finance Officer Rules" for i in range(1, 21)]
     pages[0] = "--- PAGE 1 ---\nCombined Notification Advt 2026 Last Date 2026-12-30"

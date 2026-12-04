@@ -56,7 +56,15 @@ function triggerFullRadarScan() {
 }
 
 function triggerDailyUpload() {
-  dispatchWorkflow("02_produce_and_upload.yml");
+  dispatchWorkflow("02_produce_and_upload.yml", { slot_mode: "auto", max_daily_long: "2", max_daily_short: "2" });
+}
+
+function triggerShortSlot() {
+  dispatchWorkflow("02_produce_and_upload.yml", { slot_mode: "short_only", max_daily_long: "2", max_daily_short: "2" });
+}
+
+function triggerLongSlot() {
+  dispatchWorkflow("02_produce_and_upload.yml", { slot_mode: "long_only", max_daily_long: "2", max_daily_short: "2" });
 }
 
 function triggerLifecycleSync() {
@@ -75,12 +83,14 @@ function installScheduleTriggers() {
   // Full 125-Portal Sweep: every 6 hours
   ScriptApp.newTrigger("triggerFullRadarScan").timeBased().everyHours(6).create();
 
-  // Daily Upload Window: 07:00 AM IST + 06:00 PM IST backup retry (both respect daily cap)
-  ScriptApp.newTrigger("triggerDailyUpload").timeBased().atHour(7).everyDays(1).inTimezone("Asia/Kolkata").create();
-  ScriptApp.newTrigger("triggerDailyUpload").timeBased().atHour(18).everyDays(1).inTimezone("Asia/Kolkata").create();
+  // Staggered Daily Growth Cadence: 2 Shorts + 2 Longs (3.5-4.5h spacing)
+  ScriptApp.newTrigger("triggerShortSlot").timeBased().atHour(7).everyDays(1).inTimezone("Asia/Kolkata").create();   // 07:xx AM IST Short #1
+  ScriptApp.newTrigger("triggerLongSlot").timeBased().atHour(11).everyDays(1).inTimezone("Asia/Kolkata").create();   // 11:xx AM IST Long #1 (Live/Top-5)
+  ScriptApp.newTrigger("triggerShortSlot").timeBased().atHour(16).everyDays(1).inTimezone("Asia/Kolkata").create();  // 04:xx PM IST Short #2
+  ScriptApp.newTrigger("triggerLongSlot").timeBased().atHour(20).everyDays(1).inTimezone("Asia/Kolkata").create();   // 08:xx PM IST Long #2 (Evergreen)
 
-  // Lifecycle & Analytics Sync: 07:45 AM IST daily
+  // Lifecycle & Analytics Sync: 08:xx AM IST daily
   ScriptApp.newTrigger("triggerLifecycleSync").timeBased().atHour(8).everyDays(1).inTimezone("Asia/Kolkata").create();
 
-  Logger.log("Installed 5 exact-IST triggers for CS GovTech Radar.");
+  Logger.log("Installed 7 exact-IST staggered triggers (2 Long + 2 Short/day) for CS GovTech Radar.");
 }

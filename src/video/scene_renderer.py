@@ -162,10 +162,11 @@ def build_scene_html(
     )
 
     # Reserve right 140px (Like/Comment UI) and bottom 655px (footer ends <=1265, leaving >=75px clear above burned captions at Y~1340..1530 & Shorts UI >=1540)
+    vt = (scene.visual_type or "").upper()
     bg_size = "32px 32px" if pal.theme_id == "BLUE_HOODIE_DOODLE" else "48px 48px"
     pad = "100px 140px 655px 54px" if is_short else "52px 84px"
-    h1_size = "56px" if is_short else "54px"
-    li_size = "33px" if is_short else "29px"
+    h1_size = "54px" if is_short else "54px"
+    li_size = "37px" if is_short else "29px"
     pill_bg = "#EFF6FF" if pal.is_light else "rgba(30,41,59,0.9)"
     pill_border = "rgba(37,99,235,0.25)" if pal.is_light else "rgba(148,163,184,0.3)"
     perm_style = (
@@ -189,8 +190,8 @@ def build_scene_html(
         else ""
     )
 
-    # Split Long-Form cleanly: Content Left (flex:1) + Mascot Right; Short stacks Card + Mascot side-by-side cleanly
-    card_block = f'<div class="card pop-in" style="--d:0.15s"><ul>{bullets_html}</ul></div>' if scene.bullets else ""
+    # Split Long-Form cleanly; never stack extra bullet box on OUTRO_CTA (prevents Shorts CTA overlap)
+    card_block = f'<div class="card pop-in" style="--d:0.15s"><ul>{bullets_html}</ul></div>' if (scene.bullets and vt != "OUTRO_CTA") else ""
 
     stage_inner = (
         f"""
@@ -366,12 +367,12 @@ def build_scene_html(
   .v-text {{ font-size: 24px; line-height: 1.35; color: {pal.text_secondary}; }}
 
   /* Dedicated Animated LIKE / COMMENT / SHARE / SUBSCRIBE Outro Bar */
-  .outro-wrap {{ display: flex; flex-direction: column; gap: 18px; }}
+  .outro-wrap {{ display: flex; flex-direction: column; gap: 12px; }}
   .cta-grid-long {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }}
-  .cta-stack-short {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }}
+  .cta-stack-short {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }}
   .cta-pill {{
-    display: flex; align-items: center; justify-content: center; gap: 12px;
-    padding: 20px 16px; border-radius: 18px; font-size: 26px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 14px 12px; border-radius: 16px; font-size: 22px; font-weight: 900;
     background: {pal.card_bg}; border: 2.5px solid {pal.card_border}; color: {pal.text_primary};
     box-shadow: {card_shadow};
   }}
@@ -383,7 +384,7 @@ def build_scene_html(
     animation: subPulse 2.4s ease-in-out infinite 1.45s;
   }}
   .cta-poll-box {{
-    padding: 16px 24px; border-radius: 14px; font-size: 22px; font-weight: 800;
+    padding: 12px 18px; border-radius: 14px; font-size: 20px; font-weight: 800; line-height: 1.3;
     background: {pal.accent_primary}1A; border: 2px dashed {pal.accent_primary};
     color: {pal.text_primary}; text-align: center;
   }}

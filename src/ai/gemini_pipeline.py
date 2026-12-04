@@ -431,22 +431,27 @@ RULES:
     return synthetic_job, pkg
 
 
-def generate_weekly_roundup_package(roundup_id: str, active_jobs: list[dict[str, Any]]) -> tuple[VerifiedJob, VideoPackage]:
-    """Compile active verified CS/IT jobs into the Sunday Weekly CS Recruitment Radar video."""
+def generate_weekly_roundup_package(
+    roundup_id: str,
+    active_jobs: list[dict[str, Any]],
+    compilation_mode: bool = False,
+) -> tuple[VerifiedJob, VideoPackage]:
+    """Compile active verified CS/IT jobs into a Sunday Roundup or Top-N Active Compilation."""
     strict_only = get_env("STRICT_AI_ONLY", "false").lower() == "true"
+    label = "Top Active CS Govt Jobs" if compilation_mode else "Weekly CS Radar"
     synthetic_job = VerifiedJob(
         job_id=roundup_id,
-        organization="Weekly CS Radar",
-        org_category="Weekly Roundup",
-        job_title=f"{len(active_jobs)} Verified CS & IT Govt Openings Active Now",
+        organization=label,
+        org_category="Top Compilations" if compilation_mode else "Weekly Roundup",
+        job_title=f"Top {min(len(active_jobs), 6)} Verified CS & IT Govt Openings Active Now",
         has_cs_it_post=True,
         role_track="IT_Software",
         recruitment_type="Permanent",
         advt_number=roundup_id,
-        official_url="https://employmentnews.gov.in/",
+        official_url="https://www.ncs.gov.in/",
         vacancy_count=f"{len(active_jobs)} Drives",
         salary="Level 6–10 & PSU",
-        deadline="Next 7–30 Days",
+        deadline="Closing Soon",
         fresher_eligible=True,
         gate_required=False,
     )
@@ -454,7 +459,7 @@ def generate_weekly_roundup_package(roundup_id: str, active_jobs: list[dict[str,
     client = _get_client()
     if not client:
         if strict_only:
-            raise RuntimeError("STRICT_AI_ONLY=true but GEMINI_API_KEY is missing for Weekly Roundup.")
+            raise RuntimeError("STRICT_AI_ONLY=true but GEMINI_API_KEY is missing for Compilation/Roundup.")
         return synthetic_job, build_deterministic_video_package(synthetic_job)
 
     compact = [
@@ -471,18 +476,20 @@ def generate_weekly_roundup_package(roundup_id: str, active_jobs: list[dict[str,
         for j in active_jobs[:8]
     ]
 
+    cur_date = today_ist().isoformat()
+    show_title = "Top Active CS & IT Govt Openings Closing Soon" if compilation_mode else 'Sunday "Weekly CS Recruitment Radar"'
     prompt = f"""
-You are producing the flagship Sunday "Weekly CS Recruitment Radar" video for @CSGovTechRadar.
+You are producing the {show_title} video for @CSGovTechRadar (Today: {cur_date}).
 Summarize ONLY these verified active CS/IT notifications (do NOT add or invent any others):
 {json.dumps(compact, indent=2)}
 
 RULES:
-1. Cold hook in first 5 seconds summarizing total live CS/IT drives & highlighted degrees.
-2. One crisp `long_scene` per live job (plus Opening Summary scene & Ending Degree Triage + Subscribe CTA scene). Write conversational 8-15 word TTS sentences; always write "CS GovTech Radar" with spaces.
+1. Cold hook in first 5 seconds summarizing total live CS/IT drives, No-GATE options & highlighted degrees.
+2. Produce 7-9 rich `long_scenes` (70-90 spoken words each) with one structured breakdown per top live job + Opening Comparison + Ending Degree Triage & Subscribe CTA. Write crisp 8-15 word spoken TTS sentences; always write "CS GovTech Radar" with spaces.
 3. Clearly state Permanent vs Contract and exact Last Date for each.
-4. Also produce 3-4 punchy `short_scenes` (28-40s total) highlighting the top closing deadlines + Subscribe & Watch Full Video CTA.
-5. Make `recommended_title` and `seo_titles` <= 65 chars starting with searchable keywords (e.g. "6 Live CS/IT Govt Jobs Open Now | ..."), NEVER starting with "CS GovTech Radar:".
-6. Put all official URLs each on their OWN separate newline inside `description` and `pinned_comment` (never inside `narration` and never glued to adjacent words).
+4. Also produce 3-4 punchy `short_scenes` (25-35s total) opening inside 1.5s with top closing deadlines + Search Channel CTA.
+5. Make `recommended_title` and `seo_titles` <= 65 chars starting with high-CTR searchable keywords (e.g. "Top {min(len(active_jobs), 6)} Active CS Govt Jobs Closing Soon ({today_ist().year})"), NEVER starting with "CS GovTech Radar:".
+6. Put all real official URLs each on their OWN separate newline inside `description` and `pinned_comment` (never invent placeholder URLs like example.com and never inside `narration`).
 """
     raw_json = _generate_with_retry(client, prompt, VideoPackage, temperature=0.3)
     pkg = VideoPackage.model_validate_json(raw_json)

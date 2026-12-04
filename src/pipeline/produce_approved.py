@@ -22,9 +22,13 @@ from src.integrations.seo_formatter import (
     pick_playlist_title,
 )
 from src.integrations.sheets_client import SheetsClient
-from src.integrations.youtube_uploader import count_today_channel_uploads, upload_video
+from src.integrations.youtube_uploader import (
+    count_today_channel_uploads,
+    count_today_uploads_by_type,
+    upload_video,
+)
 from src.models import SceneSpec, VerifiedJob, VideoPackage
-from src.thumbnails.generate_thumbnails import generate_thumbnails_for_job
+from src.thumbnails.generate_thumbnails import generate_thumbnails_for_job, select_rotated_thumbnail
 from src.thumbnails.logo_fetcher import fetch_org_logo_data_uri
 from src.video.character_rigs import ThemeId, resolve_mascot_theme
 from src.video.scene_renderer import render_animated_scenes
@@ -62,11 +66,15 @@ async def render_and_upload_package(
     mode: str = "APPROVED_LONG",
     upload_to_youtube: bool = True,
     theme_override: Optional[ThemeId] = None,
+    slot_mode: str = "long_plus_short",
 ) -> dict:
-    """Shared renderer + uploader for Live Jobs, Evergreen Guides, and Weekly Roundups."""
+    """Shared renderer + uploader for Live Jobs, Evergreen Guides, Compilations & Shorts."""
     job_dir = OUTPUT_DIR / job.job_id
     job_dir.mkdir(parents=True, exist_ok=True)
     theme_id = resolve_mascot_theme(job, explicit_theme=theme_override)
+
+    do_long = mode == "APPROVED_LONG" and slot_mode in ("long_only", "long_plus_short")
+    do_short = slot_mode in ("short_only", "long_plus_short") or mode == "APPROVED_SHORT"
 
     long_scenes = _with_animated_outro(pkg.long_scenes, job, is_short=False)
     short_scenes = _with_animated_outro(pkg.short_scenes, job, is_short=True)
@@ -74,14 +82,17 @@ async def render_and_upload_package(
     (job_dir / "video_package.json").write_text(final_pkg.model_dump_json(indent=2), encoding="utf-8")
 
     logo_uri = await fetch_org_logo_data_uri(job.organization, job.official_url)
-    thumb_paths = await generate_thumbnails_for_job(
-        job, job_dir / "thumbnails", preset_concepts=final_pkg.thumbnail_concepts
+    thumb_paths = (
+        await generate_thumbnails_for_job(job, job_dir / "thumbnails", preset_concepts=final_pkg.thumbnail_concepts)
+        if do_long
+        else []
     )
+    chosen_thumb = select_rotated_thumbnail(job, thumb_paths)
 
     long_mp4: Optional[Path] = None
     long_srt: Optional[Path] = None
     long_scene_auds = []
-    if mode == "APPROVED_LONG":
+    if do_long:
         long_audio_dir = job_dir / "audio_long"
         long_scene_auds, long_wav, long_srt = await synthesize_scenes(
             long_scenes, long_audio_dir, words_per_cue=8
@@ -106,29 +117,32 @@ async def render_and_upload_package(
             add_sfx=True,
         )
 
-    short_audio_dir = job_dir / "audio_short"
-    short_scene_auds, short_wav, short_srt = await synthesize_scenes(
-        short_scenes, short_audio_dir, words_per_cue=3
-    )
-    short_clips = await render_animated_scenes(
-        short_scenes,
-        job,
-        job_dir / "frames_short",
-        is_short=True,
-        logo_data_uri=logo_uri,
-        theme_id=theme_id,
-    )
-    short_mp4 = compose_video(
-        scene_pngs=short_clips,
-        scene_audios=short_scene_auds,
-        master_wav=short_wav,
-        srt_path=short_srt,
-        out_mp4=job_dir / f"{job.job_id}_short.mp4",
-        work_dir=job_dir / "compose_short",
-        is_short=True,
-        burn_subtitles=True,
-        add_sfx=True,
-    )
+    short_mp4: Optional[Path] = None
+    short_srt: Optional[Path] = None
+    if do_short:
+        short_audio_dir = job_dir / "audio_short"
+        short_scene_auds, short_wav, short_srt = await synthesize_scenes(
+            short_scenes, short_audio_dir, words_per_cue=3
+        )
+        short_clips = await render_animated_scenes(
+            short_scenes,
+            job,
+            job_dir / "frames_short",
+            is_short=True,
+            logo_data_uri=logo_uri,
+            theme_id=theme_id,
+        )
+        short_mp4 = compose_video(
+            scene_pngs=short_clips,
+            scene_audios=short_scene_auds,
+            master_wav=short_wav,
+            srt_path=short_srt,
+            out_mp4=job_dir / f"{job.job_id}_short.mp4",
+            work_dir=job_dir / "compose_short",
+            is_short=True,
+            burn_subtitles=True,
+            add_sfx=True,
+        )
 
     long_meta = build_seo_long_metadata(job, final_pkg, long_scene_auds)
     short_meta = build_seo_short_metadata(job, final_pkg, long_url="")
@@ -140,13 +154,13 @@ async def render_and_upload_package(
     if upload_to_youtube:
         try:
             actual_states: list[str] = []
-            if long_mp4 and long_mp4.exists():
+            if do_long and long_mp4 and long_mp4.exists():
                 long_url, st_long = upload_video(
                     video_path=long_mp4,
                     title=long_meta["title"],
                     description=long_meta["description"],
                     tags=long_meta["tags"],
-                    thumbnail_path=thumb_paths[0] if thumb_paths else None,
+                    thumbnail_path=chosen_thumb,
                     srt_path=long_srt,
                     comment_text=long_meta["pinned_comment"],
                     privacy_status=target_privacy,
@@ -155,28 +169,29 @@ async def render_and_upload_package(
                 actual_states.append(st_long)
 
             short_meta = build_seo_short_metadata(job, final_pkg, long_url=long_url)
-            try:
-                short_url, st_short = upload_video(
-                    video_path=short_mp4,
-                    title=short_meta["title"],
-                    description=short_meta["description"],
-                    tags=short_meta["tags"],
-                    thumbnail_path=None,
-                    srt_path=short_srt,
-                    comment_text=short_meta["pinned_comment"],
-                    privacy_status=target_privacy,
-                    playlist_title=pick_playlist_title(job, is_short=True),
-                )
-                actual_states.append(st_short)
-            except Exception as short_exc:
-                if long_url:
-                    logger.warning("Short upload failed after Long succeeded (%s): %s", job.job_id, short_exc)
-                else:
-                    raise
+            if do_short and short_mp4 and short_mp4.exists():
+                try:
+                    short_url, st_short = upload_video(
+                        video_path=short_mp4,
+                        title=short_meta["title"],
+                        description=short_meta["description"],
+                        tags=short_meta["tags"],
+                        thumbnail_path=None,
+                        srt_path=short_srt,
+                        comment_text=short_meta["pinned_comment"],
+                        privacy_status=target_privacy,
+                        playlist_title=pick_playlist_title(job, is_short=True),
+                    )
+                    actual_states.append(st_short)
+                except Exception as short_exc:
+                    if long_url:
+                        logger.warning("Short upload failed after Long succeeded (%s): %s", job.job_id, short_exc)
+                    else:
+                        raise
 
-            if actual_states and all(s == "public" for s in actual_states) and (short_url or mode != "APPROVED_LONG"):
+            if actual_states and all(s == "public" for s in actual_states) and (not do_short or short_url):
                 upload_status = "Published_Public"
-            elif long_url and not short_url:
+            elif do_long and do_short and long_url and not short_url:
                 upload_status = "Partial_Long_Only"
             elif target_privacy == "public" and any(s == "private" for s in actual_states):
                 upload_status = "Uploaded_Private_Audit_Required"
@@ -188,15 +203,17 @@ async def render_and_upload_package(
             logger.warning("YouTube upload skipped/failed (%s); marked for automatic retry.", exc)
             upload_status = "Upload_Failed_Retry"
 
-    primary_meta = long_meta if mode == "APPROVED_LONG" else short_meta
+    use_long_meta = do_long and (mode == "APPROVED_LONG" or not do_short)
+    primary_meta = long_meta if use_long_meta else short_meta
     return {
         "job_id": job.job_id,
         "mascot_theme": theme_id,
         "recommended_title": primary_meta["title"],
         "pinned_comment": primary_meta["pinned_comment"],
         "long_mp4": str(long_mp4) if long_mp4 else "",
-        "short_mp4": str(short_mp4),
+        "short_mp4": str(short_mp4) if short_mp4 else "",
         "thumbnails": [str(p) for p in thumb_paths],
+        "selected_thumbnail": str(chosen_thumb) if chosen_thumb else "",
         "long_url": long_url,
         "short_url": short_url,
         "upload_status": upload_status,
@@ -207,10 +224,13 @@ async def produce_job_assets(
     job: VerifiedJob,
     mode: str = "APPROVED_LONG",
     upload_to_youtube: bool = True,
+    slot_mode: str = "long_plus_short",
 ) -> dict:
     """Backward-compatible helper used by run_local_demo and direct calls."""
     pkg = generate_video_package(job)
-    return await render_and_upload_package(job, pkg, mode=mode, upload_to_youtube=upload_to_youtube)
+    return await render_and_upload_package(
+        job, pkg, mode=mode, upload_to_youtube=upload_to_youtube, slot_mode=slot_mode
+    )
 
 
 def _is_breaking_job(job: VerifiedJob, approval_mode: str, breaking_mode: bool) -> bool:
@@ -223,19 +243,34 @@ def _is_breaking_job(job: VerifiedJob, approval_mode: str, breaking_mode: bool) 
     return breaking_mode and (score >= 82 or job.video_priority == "Immediate")
 
 
-async def _try_produce_evergreen(sheets: SheetsClient, label: str) -> Optional[dict]:
-    """Pop next queued Evergreen topic, render Long+Short, upload, and mark done ONLY when uploaded."""
-    eg = sheets.get_next_evergreen_topic()
+async def _try_produce_evergreen(
+    sheets: SheetsClient,
+    label: str,
+    slot_mode: str = "long_plus_short",
+) -> Optional[dict]:
+    """Pop next queued Evergreen topic, render requested slot(s), upload, and mark status ONLY when uploaded."""
+    for_short = slot_mode == "short_only"
+    try:
+        eg = sheets.get_next_evergreen_topic(for_short=for_short)
+    except TypeError:
+        eg = sheets.get_next_evergreen_topic()
     if not eg:
         return None
     eg_row, topic_rec = eg
     try:
-        logger.info("%s: producing Evergreen topic %s", label, topic_rec.get("Idea_ID"))
+        logger.info("%s (%s): producing Evergreen topic %s", label, slot_mode, topic_rec.get("Idea_ID"))
         syn_job, pkg = generate_evergreen_package(topic_rec)
-        res = await render_and_upload_package(syn_job, pkg, mode="APPROVED_LONG", upload_to_youtube=True)
-        uploaded_url = res.get("long_url") or res.get("short_url")
+        res = await render_and_upload_package(
+            syn_job,
+            pkg,
+            mode="APPROVED_SHORT" if for_short else "APPROVED_LONG",
+            upload_to_youtube=True,
+            slot_mode=slot_mode,
+        )
+        uploaded_url = res.get("short_url") if for_short else (res.get("long_url") or res.get("short_url"))
         if uploaded_url:
-            sheets.mark_evergreen_uploaded(eg_row, uploaded_url, res["upload_status"])
+            status_val = "SHORT_DONE" if for_short else res["upload_status"]
+            sheets.mark_evergreen_uploaded(eg_row, uploaded_url, status_val)
             return res
         logger.warning("Evergreen %s did not upload (%s); keeping QUEUED for next retry.", topic_rec.get("Idea_ID"), res.get("upload_status"))
         return None
@@ -244,18 +279,91 @@ async def _try_produce_evergreen(sheets: SheetsClient, label: str) -> Optional[d
         return None
 
 
+async def _try_produce_compilation(
+    sheets: SheetsClient,
+    ist_now: datetime,
+    slot_mode: str,
+) -> Optional[dict]:
+    """Bundle currently active CS openings into Sunday Roundup or a 3-day Top-Active Compilation."""
+    is_sunday = ist_now.weekday() == 6
+    if is_sunday:
+        comp_id = f"WEEKLY-{ist_now.strftime('%Y-W%W')}"
+        if sheets.has_job_id(comp_id):
+            return None
+    else:
+        recent_ids = [f"TOP-{(ist_now - timedelta(days=d)).strftime('%Y-%m-%d')}" for d in range(3)]
+        if any(sheets.has_job_id(cid) for cid in recent_ids):
+            return None
+        comp_id = recent_ids[0]
+
+    active_jobs = sheets.get_active_roundup_jobs() if hasattr(sheets, "get_active_roundup_jobs") else []
+    if len(active_jobs) < (1 if is_sunday else 3):
+        return None
+
+    logger.info("Building %s with %d active CS jobs", comp_id, len(active_jobs))
+    syn_job, pkg = generate_weekly_roundup_package(comp_id, active_jobs, compilation_mode=not is_sunday)
+    res = await render_and_upload_package(
+        syn_job,
+        pkg,
+        mode="APPROVED_LONG",
+        upload_to_youtube=True,
+        slot_mode=slot_mode,
+    )
+    if res.get("long_url") or res.get("short_url"):
+        row_num = sheets.append_job(syn_job, approval_override="WEEKLY_DONE")
+        if row_num > 1:
+            sheets.update_job_production(
+                row_num=row_num,
+                title=res["recommended_title"],
+                pinned_comment=res["pinned_comment"],
+                long_url=res["long_url"],
+                short_url=res["short_url"],
+                upload_status=res["upload_status"],
+            )
+        return res
+    return None
+
+
+def _resolve_staggered_slot(
+    raw_slot: str,
+    ist_now: datetime,
+    longs_today: int,
+    shorts_today: int,
+    max_long: int,
+    max_short: int,
+    has_breaking: bool,
+) -> str:
+    """Choose staggered slot ('short_only' or 'long_only') respecting independent daily caps."""
+    if raw_slot in ("short_only", "long_only"):
+        if raw_slot == "short_only":
+            return "short_only" if (shorts_today < max_short or has_breaking) else "none"
+        return "long_only" if (longs_today < max_long or (has_breaking and longs_today < max_long + 1)) else "none"
+
+    # raw_slot == "auto": prefer Short in morning/afternoon peaks, Long in study/evening peaks
+    short_open = shorts_today < max_short
+    long_open = longs_today < max_long
+    if ist_now.hour in (6, 7, 8, 9, 15, 16, 17) and short_open:
+        return "short_only"
+    if long_open:
+        return "long_only"
+    if short_open:
+        return "short_only"
+    if has_breaking and longs_today < max_long + 1:
+        return "long_only"
+    return "none"
+
+
 async def run_approved_queue() -> list[dict]:
-    """Run daily hands-off pipeline: Sunday Roundup -> Breaking / Wed-Sat Evergreen -> Live Approved -> Evergreen Fill."""
+    """Run staggered 2-Long + 2-Short daily hands-off pipeline (or legacy pair mode when SLOT_MODE unset)."""
     sheets = SheetsClient.from_env_optional()
     if not sheets:
         logger.info("Google Sheets not configured; queue skipped.")
         return []
 
-    max_daily_long = max(1, int(get_env("MAX_DAILY_LONG", "1") or "1"))
-    max_daily_total = max_daily_long * 2  # Each Long pairs with 1 Short; Shorts take 1 slot each
+    raw_slot = get_env("SLOT_MODE", "").strip().lower()
     breaking_mode = get_env("BREAKING_MODE", "false").lower() == "true"
-    already_uploaded_today = count_today_channel_uploads()
-    remaining_slots = max(0, max_daily_total - already_uploaded_today)
+    ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+    auto_evergreen = get_env("AUTO_FILL_EVERGREEN", "true").lower() == "true"
 
     approved = sheets.get_approved_jobs()
     approved.sort(
@@ -266,54 +374,118 @@ async def run_approved_queue() -> list[dict]:
     )
     has_breaking_job = any(_is_breaking_job(job, mode, breaking_mode) for _, job, mode in approved)
 
-    # Allow at most +1 emergency Breaking pair (2 slots) per day above base cap so afternoon Tier-1 releases never wait
-    if remaining_slots < 2 and has_breaking_job and already_uploaded_today < max_daily_total + 2:
-        logger.info(
-            "Opening emergency Breaking Alert slot (uploaded_today=%d, base_cap=%d).",
-            already_uploaded_today,
-            max_daily_total,
+    # Staggered 2-Long + 2-Short mode (used in 02_produce_and_upload.yml & Apps Script triggers)
+    if raw_slot in ("auto", "short_only", "long_only") and not (
+        raw_slot == "auto" and breaking_mode and has_breaking_job
+    ):
+        max_long = max(1, int(get_env("MAX_DAILY_LONG", "2") or "2"))
+        max_short = max(1, int(get_env("MAX_DAILY_SHORT", "2") or "2"))
+        longs_today, shorts_today = count_today_uploads_by_type()
+        active_slot = _resolve_staggered_slot(
+            raw_slot, ist_now, longs_today, shorts_today, max_long, max_short, has_breaking_job
         )
-        remaining_slots = 2
+        if active_slot == "none":
+            logger.info(
+                "Daily staggered caps met (Longs: %d/%d, Shorts: %d/%d); skipping run.",
+                longs_today, max_long, shorts_today, max_short,
+            )
+            return []
 
-    if remaining_slots <= 0:
-        logger.info("Daily upload cap reached (%d/%d uploads today on YouTube); skipping run.", already_uploaded_today, max_daily_total)
-        return []
-
-    results: list[dict] = []
-    ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
-    auto_evergreen = get_env("AUTO_FILL_EVERGREEN", "true").lower() == "true"
-
-    # 1. Sunday Weekly CS Recruitment Radar (weekday() == 6)
-    if ist_now.weekday() == 6 and remaining_slots >= 2:
-        week_id = f"WEEKLY-{ist_now.strftime('%Y-W%W')}"
-        if not sheets.has_job_id(week_id):
-            active_jobs = sheets.get_active_roundup_jobs()
-            if active_jobs:
-                logger.info("Building Sunday Weekly CS Recruitment Radar (%s) with %d active jobs", week_id, len(active_jobs))
-                syn_job, pkg = generate_weekly_roundup_package(week_id, active_jobs)
-                res = await render_and_upload_package(syn_job, pkg, mode="APPROVED_LONG", upload_to_youtube=True)
-                weekly_row = sheets.append_job(syn_job, approval_override="WEEKLY_DONE")
-                if weekly_row > 1:
+        results: list[dict] = []
+        if active_slot == "short_only":
+            # 1. Live APPROVED_SHORT alerts first
+            for row_num, job, approval_mode in approved:
+                if approval_mode != "APPROVED_SHORT":
+                    continue
+                try:
+                    res = await produce_job_assets(job, mode="APPROVED_SHORT", upload_to_youtube=True, slot_mode="short_only")
                     sheets.update_job_production(
-                        row_num=weekly_row,
+                        row_num=row_num,
                         title=res["recommended_title"],
                         pinned_comment=res["pinned_comment"],
                         long_url=res["long_url"],
                         short_url=res["short_url"],
                         upload_status=res["upload_status"],
                     )
-                results.append(res)
-                remaining_slots -= 2
+                    if res.get("short_url"):
+                        return [res]
+                except Exception as exc:
+                    logger.error("Skipped Short %s cleanly: %s", job.job_id, exc)
+            # 2. Otherwise high-engagement Prep Bite / Career / Salary Short from Evergreen_Queue
+            if auto_evergreen:
+                eg_res = await _try_produce_evergreen(sheets, "Staggered Short Slot", slot_mode="short_only")
+                if eg_res:
+                    return [eg_res]
+            return results
 
-    # 1b. Scheduled Evergreen Search-Magnet Days (Wed=2, Sat=5) when no breaking Tier-1 job is waiting & today is fresh
+        # active_slot == "long_only"
+        # Prime evening slot (8 PM IST) reserves space for compounding Evergreen Search Masterclass unless urgent Breaking Permanent alert dropped
+        prefer_evergreen_evening = ist_now.hour >= 19 and not has_breaking_job and ist_now.weekday() != 6
+        if prefer_evergreen_evening and auto_evergreen:
+            eg_res = await _try_produce_evergreen(sheets, "Prime-Time Evergreen Search Long", slot_mode="long_only")
+            if eg_res:
+                return [eg_res]
+
+        if ist_now.weekday() == 6:
+            comp_res = await _try_produce_compilation(sheets, ist_now, slot_mode="long_only")
+            if comp_res:
+                return [comp_res]
+
+        for row_num, job, approval_mode in approved:
+            if approval_mode != "APPROVED_LONG":
+                continue
+            try:
+                res = await produce_job_assets(job, mode="APPROVED_LONG", upload_to_youtube=True, slot_mode="long_only")
+                sheets.update_job_production(
+                    row_num=row_num,
+                    title=res["recommended_title"],
+                    pinned_comment=res["pinned_comment"],
+                    long_url=res["long_url"],
+                    short_url=res["short_url"],
+                    upload_status=res["upload_status"],
+                )
+                if res.get("long_url"):
+                    return [res]
+            except Exception as exc:
+                logger.error("Skipped Long %s cleanly: %s", job.job_id, exc)
+
+        # Fallback: bundle active jobs into high-CTR Top-N Compilation every 3 days, else Evergreen Search Masterclass
+        comp_res = await _try_produce_compilation(sheets, ist_now, slot_mode="long_only")
+        if comp_res:
+            return [comp_res]
+        if auto_evergreen:
+            eg_res = await _try_produce_evergreen(sheets, "Staggered Evergreen Long", slot_mode="long_only")
+            if eg_res:
+                return [eg_res]
+        return results
+
+    # Legacy pair mode (used by direct CLI/local runs & unit tests when SLOT_MODE is unset)
+    max_daily_long = max(1, int(get_env("MAX_DAILY_LONG", "1") or "1"))
+    max_daily_total = max_daily_long * 2
+    already_uploaded_today = count_today_channel_uploads()
+    remaining_slots = max(0, max_daily_total - already_uploaded_today)
+
+    if remaining_slots < 2 and has_breaking_job and already_uploaded_today < max_daily_total + 2:
+        remaining_slots = 2
+
+    if remaining_slots <= 0:
+        logger.info("Daily upload cap reached (%d/%d uploads today on YouTube); skipping run.", already_uploaded_today, max_daily_total)
+        return []
+
+    results = []
+    if ist_now.weekday() == 6 and remaining_slots >= 2:
+        comp_res = await _try_produce_compilation(sheets, ist_now, slot_mode="long_plus_short")
+        if comp_res:
+            results.append(comp_res)
+            remaining_slots -= 2
+
     is_scheduled_eg_day = ist_now.weekday() in (2, 5)
     if auto_evergreen and is_scheduled_eg_day and not has_breaking_job and already_uploaded_today == 0 and remaining_slots >= 2:
-        eg_res = await _try_produce_evergreen(sheets, "Scheduled Search-Magnet Evergreen Day")
+        eg_res = await _try_produce_evergreen(sheets, "Scheduled Search-Magnet Evergreen Day", slot_mode="long_plus_short")
         if eg_res:
             results.append(eg_res)
             remaining_slots -= 2
 
-    # 2. Live Verified Approved Jobs (Always process APPROVED_LONG before APPROVED_SHORT so a 1-slot Short never strands a 2-slot Long pair)
     for row_num, job, approval_mode in approved:
         needed_slots = 2 if approval_mode == "APPROVED_LONG" else 1
         if remaining_slots < needed_slots:
@@ -336,9 +508,8 @@ async def run_approved_queue() -> list[dict]:
         except Exception as exc:
             logger.error("Skipped %s due to strict AI/render error (will retry next run): %s", job.job_id, exc)
 
-    # 3. Auto-Fill Empty Slot from Evergreen_Queue
     if auto_evergreen and remaining_slots >= 2:
-        eg_res = await _try_produce_evergreen(sheets, "Evergreen Fallback Slot")
+        eg_res = await _try_produce_evergreen(sheets, "Evergreen Fallback Slot", slot_mode="long_plus_short")
         if eg_res:
             results.append(eg_res)
             remaining_slots -= 2

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 import logging
 from pathlib import Path
+import re
 import time
 from typing import Any, Optional
 
@@ -261,28 +262,54 @@ def fetch_recent_video_stats(
     return stats
 
 
-def count_today_channel_uploads() -> int:
-    """Count uploads made today (IST) directly from channel uploads playlist (stateless safe)."""
+def _iso_duration_sec(dur: str) -> int:
+    m = re.match(r"^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$", dur or "")
+    if not m:
+        return 0
+    return int(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60 + int(m.group(3) or 0)
+
+
+def count_today_uploads_by_type() -> tuple[int, int]:
+    """Return (longs_today, shorts_today) uploaded today (IST) on the channel."""
     yt = get_youtube_service()
     if not yt:
-        return 0
+        return 0, 0
     try:
         ch_resp = yt.channels().list(part="contentDetails", mine=True).execute()
         items = ch_resp.get("items", [])
         if not items:
-            return 0
+            return 0, 0
         uploads_pl = items[0]["contentDetails"]["relatedPlaylists"]["uploads"]
-        pl_resp = yt.playlistItems().list(part="snippet", playlistId=uploads_pl, maxResults=15).execute()
-        ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
-        count = 0
+        pl_resp = yt.playlistItems().list(part="snippet,contentDetails", playlistId=uploads_pl, maxResults=20).execute()
+        ist_today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+        today_ids: list[str] = []
         for it in pl_resp.get("items", []):
             pub = it["snippet"].get("publishedAt", "")
             if pub:
-                dt_utc = datetime.fromisoformat(pub.replace("Z", "+00:00"))
-                dt_ist = dt_utc.astimezone(timezone(timedelta(hours=5, minutes=30))).date()
-                if dt_ist == ist_now:
-                    count += 1
-        return count
+                dt_ist = datetime.fromisoformat(pub.replace("Z", "+00:00")).astimezone(timezone(timedelta(hours=5, minutes=30))).date()
+                if dt_ist == ist_today:
+                    vid = it.get("contentDetails", {}).get("videoId") or it["snippet"].get("resourceId", {}).get("videoId")
+                    if vid:
+                        today_ids.append(vid)
+        if not today_ids:
+            return 0, 0
+        v_resp = yt.videos().list(part="snippet,contentDetails", id=",".join(today_ids)).execute()
+        longs = 0
+        shorts = 0
+        for v in v_resp.get("items", []):
+            title = str(v.get("snippet", {}).get("title", "")).lower()
+            dur_s = _iso_duration_sec(str(v.get("contentDetails", {}).get("duration", "")))
+            if "#shorts" in title or (0 < dur_s <= 65):
+                shorts += 1
+            else:
+                longs += 1
+        return longs, shorts
     except Exception as exc:
-        logger.warning("Could not check today's upload count: %s", exc)
-        return 0
+        logger.warning("Could not check today's upload breakdown: %s", exc)
+        return 0, 0
+
+
+def count_today_channel_uploads() -> int:
+    """Count total uploads made today (IST) directly from channel uploads playlist."""
+    longs, shorts = count_today_uploads_by_type()
+    return longs + shorts

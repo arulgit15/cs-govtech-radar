@@ -15,9 +15,10 @@ from playwright.async_api import async_playwright
 from pydantic import BaseModel, Field
 
 from src.ai.gemini_pipeline import _generate_with_retry
-from src.config import get_env
+from src.config import OUTPUT_DIR, get_env
 from src.models import ThumbnailConceptItem, VerifiedJob
 from src.thumbnails.logo_fetcher import fetch_org_logo_data_uri
+from src.video.character_rigs import render_mascot_svg
 
 logger = logging.getLogger(__name__)
 
@@ -42,15 +43,60 @@ class ThumbnailVariantSpec(BaseModel):
     """Art-directed specification for one 1280x720 PNG thumbnail variant."""
 
     archetype: Archetype
+    color_world: str = "WHITE_CRIMSON"
     org_badge: str
     status_pill: str
     hero_line_1: str
     hero_line_2: str = ""
     sub_callout: str
-    accent_hex: str = "#10B981"
-    secondary_hex: str = "#3B82F6"
-    bg_hex: str = "#0B1120"
+    accent_hex: str = "#DC2626"
+    secondary_hex: str = "#0F172A"
+    bg_hex: str = "#FFFFFF"
+    text_primary: str = "#0F172A"
+    is_light: bool = True
     clause_snippet: str = ""
+
+
+THUMB_WORLDS: dict[str, dict[str, object]] = {
+    "WHITE_CRIMSON": {
+        "bg_hex": "#FFFFFF",
+        "text_primary": "#0F172A",
+        "accent_hex": "#DC2626",
+        "secondary_hex": "#0F172A",
+        "is_light": True,
+        "mascot_theme": "BLUE_HOODIE_DOODLE",
+    },
+    "YELLOW_INK": {
+        "bg_hex": "#FACC15",
+        "text_primary": "#090D16",
+        "accent_hex": "#DC2626",
+        "secondary_hex": "#090D16",
+        "is_light": True,
+        "mascot_theme": "BLUE_HOODIE_DOODLE",
+    },
+    "BLUE_WHITE_CLEAN": {
+        "bg_hex": "#F8FAFC",
+        "text_primary": "#0F172A",
+        "accent_hex": "#1D4ED8",
+        "secondary_hex": "#DC2626",
+        "is_light": True,
+        "mascot_theme": "BLUE_HOODIE_DOODLE",
+    },
+    "DARK_RED_GOLD": {
+        "bg_hex": "#0F172A",
+        "text_primary": "#FFFFFF",
+        "accent_hex": "#EF4444",
+        "secondary_hex": "#FDE047",
+        "is_light": False,
+        "mascot_theme": "CHALKBOARD_STICKMAN",
+    },
+}
+THUMB_WORLD_ORDER: tuple[str, ...] = (
+    "WHITE_CRIMSON",
+    "YELLOW_INK",
+    "BLUE_WHITE_CLEAN",
+    "DARK_RED_GOLD",
+)
 
 
 class ThumbnailBatch(BaseModel):
@@ -135,50 +181,64 @@ def _clean_pay_badge(salary: str) -> str:
     return salary.split("(")[0].strip()[:18].upper()
 
 
+def _apply_world(spec: ThumbnailVariantSpec, world_id: str) -> ThumbnailVariantSpec:
+    w = THUMB_WORLDS.get(world_id, THUMB_WORLDS["WHITE_CRIMSON"])
+    return spec.model_copy(
+        update={
+            "color_world": world_id,
+            "bg_hex": str(w["bg_hex"]),
+            "text_primary": str(w["text_primary"]),
+            "accent_hex": str(w["accent_hex"]),
+            "secondary_hex": str(w["secondary_hex"]),
+            "is_light": bool(w["is_light"]),
+        }
+    )
+
+
 def _default_variants(job: VerifiedJob) -> list[ThumbnailVariantSpec]:
     short_org = _clean_org_badge(job.organization)
     pay_badge = _clean_pay_badge(job.salary)
     is_contract = job.recruitment_type in ("Contract", "Project")
     pill = "CONTRACTUAL" if is_contract else "PERMANENT GOVT"
-    accent = "#EF4444" if is_contract else "#10B981"
     gate_word = "GATE" if job.gate_required else "NO GATE"
+    posts_short = f"{job.vacancy_count.split('(')[0].strip()} POSTS"
 
-    return [
-        ThumbnailVariantSpec(
-            archetype="DEGREE_MATRIX",
-            org_badge=short_org,
-            status_pill=pill,
-            hero_line_1="CS / IT",
-            hero_line_2="WHO QUALIFIES?",
-            sub_callout=f"{job.vacancy_count} POSTS",
-            accent_hex=accent,
-            secondary_hex="#3B82F6",
-            bg_hex="#0B1120",
-        ),
+    rotated_worlds = _rotated_worlds_for_job(job)
+    v1 = _apply_world(
         ThumbnailVariantSpec(
             archetype="HERO_STAMP",
             org_badge=short_org,
             status_pill=gate_word,
             hero_line_1=gate_word,
-            hero_line_2=pay_badge,
-            sub_callout=f"DEADLINE: {job.deadline or 'OPEN'}",
-            accent_hex="#F59E0B",
-            secondary_hex="#38BDF8",
-            bg_hex="#090D24",
+            hero_line_2=pay_badge[:14],
+            sub_callout=f"LAST DATE: {job.deadline or 'OPEN'}",
         ),
+        rotated_worlds[0],
+    )
+    v2 = _apply_world(
         ThumbnailVariantSpec(
-            archetype="CLAUSE_ZOOM" if is_contract else "SECTOR_SCENE",
+            archetype="SPLIT_COMPARISON",
             org_badge=short_org,
-            status_pill="READ CLAUSE" if is_contract else "VERIFIED PDF",
-            hero_line_1="READ THIS" if is_contract else f"{job.vacancy_count.split('(')[0].strip()} POSTS",
-            hero_line_2="BEFORE APPLY" if is_contract else "CS / IT JOBS",
-            sub_callout=pay_badge if not is_contract else "OFFICIAL CLAUSE",
-            accent_hex="#EF4444" if is_contract else "#10B981",
-            secondary_hex="#F59E0B",
-            bg_hex="#130B14" if is_contract else "#0A1412",
+            status_pill=pill,
+            hero_line_1=short_org[:14],
+            hero_line_2=posts_short[:14] if job.vacancy_count != "Career Roadmap" else "FULL MAP",
+            sub_callout=f"PAY: {pay_badge}",
+        ),
+        rotated_worlds[1],
+    )
+    v3 = _apply_world(
+        ThumbnailVariantSpec(
+            archetype="DEGREE_MATRIX" if not is_contract else "CLAUSE_ZOOM",
+            org_badge=short_org,
+            status_pill="READ CLAUSE" if is_contract else "CS / IT",
+            hero_line_1="READ THIS" if is_contract else "CS / IT",
+            hero_line_2="BEFORE APPLY" if is_contract else "ELIGIBLE?",
+            sub_callout=posts_short,
             clause_snippet=job.degree_matrix.equivalence_quote[:120] or f"Post: {job.job_title} ({job.recruitment_type})",
         ),
-    ]
+        rotated_worlds[2],
+    )
+    return [v1, v2, v3]
 
 
 def _split_hero_lines(hero_text: str) -> tuple[str, str]:
@@ -193,6 +253,12 @@ def _split_hero_lines(hero_text: str) -> tuple[str, str]:
         return words[0][:14], "VERIFIED"
     mid = max(1, min(3, len(words) // 2))
     return " ".join(words[:mid])[:14], " ".join(words[mid : mid + 3])[:14]
+
+
+def _rotated_worlds_for_job(job: VerifiedJob) -> tuple[str, ...]:
+    """Rotate 4 visual color worlds across uploads so adjacent YouTube thumbnails never look the same."""
+    seed = sum((i + 1) * ord(ch) for i, ch in enumerate(job.job_id or "CS")) % len(THUMB_WORLD_ORDER)
+    return tuple(THUMB_WORLD_ORDER[(seed + off) % len(THUMB_WORLD_ORDER)] for off in range(len(THUMB_WORLD_ORDER)))
 
 
 def _variants_from_concepts(
@@ -217,28 +283,25 @@ def _variants_from_concepts(
 
     specs: list[ThumbnailVariantSpec] = []
     seen: set[str] = set()
+    world_cycle = _rotated_worlds_for_job(job)
     for item in concepts:
         arch = (item.archetype or "").strip().upper().replace("-", "_").replace(" ", "_")
         if arch not in VALID_ARCHETYPES or arch in seen:
             continue
         seen.add(arch)
         h1, h2 = _split_hero_lines(item.hero_text)
-        accent, sec, bg = palettes[arch]
-        specs.append(
-            ThumbnailVariantSpec(
-                archetype=arch,  # type: ignore[arg-type]
-                org_badge=short_org,
-                status_pill=pill if arch != "CLAUSE_ZOOM" else "READ CLAUSE",
-                hero_line_1=h1,
-                hero_line_2=h2,
-                sub_callout=(item.sub_badge or pay_badge).strip().upper()[:26],
-                accent_hex=accent,
-                secondary_hex=sec,
-                bg_hex=bg,
-                clause_snippet=job.degree_matrix.equivalence_quote[:120]
-                or f"Post: {job.job_title} ({job.recruitment_type})",
-            )
+        world_id = world_cycle[len(specs) % len(world_cycle)]
+        base_spec = ThumbnailVariantSpec(
+            archetype=arch,  # type: ignore[arg-type]
+            org_badge=short_org,
+            status_pill=pill if arch != "CLAUSE_ZOOM" else "READ CLAUSE",
+            hero_line_1=h1,
+            hero_line_2=h2,
+            sub_callout=(item.sub_badge or pay_badge).strip().upper()[:26],
+            clause_snippet=job.degree_matrix.equivalence_quote[:120]
+            or f"Post: {job.job_title} ({job.recruitment_type})",
         )
+        specs.append(_apply_world(base_spec, world_id))
         if len(specs) == 3:
             return specs
     return None
@@ -270,12 +333,13 @@ RULES:
 - Max 2-4 words in hero_line_1 + hero_line_2. Never copy the video title.
 - Keep org_badge crisp (e.g. 'NIC', 'ISRO', 'IIT BOMBAY').
 - Never fake Permanent if Type is Contract/Project.
-- Choose rich high-contrast dark background hexes (#0B1120, #090D24, #0A1412, #160B0E) + vivid accent hexes (#10B981, #F59E0B, #38BDF8, #EF4444).
+- Choose 3 DIFFERENT high-contrast color schemes mixing bright studio backgrounds (#FFFFFF + #DC2626 Red, #FACC15 Yellow + #090D16 Ink, #F8FAFC + #1D4ED8 Blue) and dark high-contrast (#0F172A + #EF4444/#FDE047).
 """
         raw_json = _generate_with_retry(client, prompt, ThumbnailBatch, temperature=0.6)
         batch = ThumbnailBatch.model_validate_json(raw_json)
         if len({v.archetype for v in batch.variants}) == 3:
-            return batch.variants
+            worlds = _rotated_worlds_for_job(job)
+            return [_apply_world(v, worlds[i % len(worlds)]) for i, v in enumerate(batch.variants)]
     except Exception as exc:
         logger.warning("Gemini thumbnail art-director fallback triggered: %s", exc)
     return _default_variants(job)
@@ -361,6 +425,42 @@ def build_thumbnail_html(
             f'</div>'
         )
 
+    is_light = spec.is_light
+    world_cfg = THUMB_WORLDS.get(spec.color_world, THUMB_WORLDS["WHITE_CRIMSON"])
+    mascot_pose = "warning" if spec.archetype == "CLAUSE_ZOOM" else ("shock" if spec.archetype == "HERO_STAMP" else "point")
+    thumb_mascot = render_mascot_svg(
+        str(world_cfg["mascot_theme"]),  # type: ignore[arg-type]
+        mascot_pose,
+        width=185,
+        height=218,
+    )
+    vignette_css = (
+        f"radial-gradient(circle at 82% 20%, {spec.accent_hex}1E, transparent 60%)"
+        if is_light
+        else "radial-gradient(circle at 30% 50%, transparent 30%, rgba(2,6,23,0.72) 100%)"
+    )
+    if is_light:
+        texture_css = (
+            f"background-image: radial-gradient({spec.accent_hex}26 2px, transparent 2px), "
+            f"linear-gradient(125deg, {spec.accent_hex}18 0%, transparent 48%); "
+            f"background-size: 28px 28px, 100% 100%;"
+        )
+    org_bg = "#0F172A" if is_light else "#FFFFFF"
+    org_fg = "#FFFFFF" if is_light else "#0B1120"
+    pill_fg = "#FFFFFF"
+    sub_bg = spec.secondary_hex if is_light else "rgba(15,23,42,0.92)"
+    sub_fg = "#FFFFFF"
+    card_bg = "#FFFFFF" if is_light else "rgba(15,23,42,0.90)"
+    card_fg = "#0F172A" if is_light else "#FFFFFF"
+    row_border = "rgba(15,23,42,0.14)" if is_light else "rgba(148,163,184,0.22)"
+    h1_shadow = "0 4px 0 rgba(15,23,42,0.08)" if is_light else "0 12px 30px rgba(0,0,0,0.85)"
+    h2_shadow = "none" if is_light else "0 10px 26px rgba(0,0,0,0.85)"
+    stamp_bg = "#FEF2F2" if is_light else "rgba(9,13,36,0.9)"
+    sector_fg = "#0F172A" if is_light else "#FFFFFF"
+    brand_bg = "#0F172A" if is_light else "rgba(15,23,42,0.78)"
+    brand_fg = "#FFFFFF" if is_light else "#CBD5E1"
+    card_shadow = "0 20px 44px rgba(15,23,42,0.18)" if is_light else "0 26px 52px rgba(0,0,0,0.65)"
+
     return f"""<!DOCTYPE html>
 <html>
 <head>
@@ -372,8 +472,8 @@ def build_thumbnail_html(
     width: 1280px; height: 720px; overflow: hidden;
     background-color: {spec.bg_hex};
     font-family: 'Segoe UI', 'Inter', 'DejaVu Sans', sans-serif;
-    color: #FFFFFF;
-    padding: 42px 54px;
+    color: {spec.text_primary};
+    padding: 38px 50px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -384,43 +484,50 @@ def build_thumbnail_html(
   }}
   .vignette {{
     position: absolute; inset: 0; z-index: 1;
-    background: radial-gradient(circle at 30% 50%, transparent 30%, rgba(2,6,23,0.72) 100%);
+    background: {vignette_css};
   }}
   .top, .mid, .bottom {{ position: relative; z-index: 3; }}
   .top {{ display: flex; gap: 16px; align-items: center; }}
   .org-pill {{
-    background: #FFFFFF; color: #0B1120; font-size: 30px; font-weight: 900;
+    background: {org_bg}; color: {org_fg}; font-size: 29px; font-weight: 900;
     padding: 8px 24px 8px 12px; border-radius: 16px; letter-spacing: 0.03em;
     display: flex; align-items: center; gap: 14px;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+    box-shadow: 0 10px 24px rgba(0,0,0,0.22);
   }}
   .org-logo-sm {{
-    width: 52px; height: 52px; object-fit: contain; border-radius: 10px;
+    width: 50px; height: 50px; object-fit: contain; border-radius: 10px; background: #FFFFFF; padding: 2px;
   }}
-  .org-svg-sm svg {{ width: 44px; height: 44px; color: #0B1120; display: block; }}
+  .org-svg-sm svg {{ width: 42px; height: 42px; color: {org_fg}; display: block; }}
   .status-pill {{
-    background: {spec.accent_hex}; color: #0B1120; font-size: 28px; font-weight: 900;
+    background: {spec.accent_hex}; color: {pill_fg}; font-size: 28px; font-weight: 900;
     padding: 13px 26px; border-radius: 16px;
     box-shadow: 0 10px 25px {spec.accent_hex}44;
   }}
   .mid {{
-    display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 38px; align-items: center;
-    margin: 8px 0;
+    display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 28px; align-items: center;
+    margin: 4px 0;
   }}
   .hero h1 {{
-    font-size: 92px; line-height: 0.96; font-weight: 900; text-transform: uppercase;
-    text-shadow: 0 12px 30px rgba(0,0,0,0.85);
+    font-size: 94px; line-height: 0.94; font-weight: 900; text-transform: uppercase;
+    color: {spec.text_primary};
+    text-shadow: {h1_shadow};
   }}
   .hero h2 {{
-    font-size: 64px; line-height: 1.04; font-weight: 900; text-transform: uppercase;
-    color: {spec.accent_hex}; margin-top: 12px;
-    text-shadow: 0 10px 26px rgba(0,0,0,0.85);
+    font-size: 66px; line-height: 1.02; font-weight: 900; text-transform: uppercase;
+    color: {spec.accent_hex}; margin-top: 10px;
+    text-shadow: {h2_shadow};
+  }}
+  .hero-foot {{
+    margin-top: 18px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
   }}
   .sub-bar {{
-    margin-top: 22px; display: inline-block;
-    background: rgba(15,23,42,0.92); border: 2px solid {spec.secondary_hex};
-    padding: 12px 26px; border-radius: 14px; font-size: 32px; font-weight: 800; color: #F1F5F9;
-    box-shadow: 0 10px 24px rgba(0,0,0,0.5);
+    display: inline-block;
+    background: {sub_bg}; border: 3px solid {spec.accent_hex};
+    padding: 12px 24px; border-radius: 14px; font-size: 30px; font-weight: 900; color: {sub_fg};
+    box-shadow: 0 10px 22px rgba(0,0,0,0.22);
+  }}
+  .thumb-mascot {{
+    margin-bottom: -18px; filter: drop-shadow(0 8px 14px rgba(0,0,0,0.22)); flex-shrink: 0;
   }}
   .matrix-stage, .split-stage, .clause-stage {{ position: relative; padding-top: 54px; }}
   .corner-medallion {{
@@ -428,60 +535,60 @@ def build_thumbnail_html(
     width: 96px; height: 96px; border-radius: 24px;
     background: #FFFFFF; border: 4px solid {spec.accent_hex};
     display: flex; align-items: center; justify-content: center; padding: 10px;
-    box-shadow: 0 14px 32px rgba(0,0,0,0.65);
+    box-shadow: 0 14px 32px rgba(0,0,0,0.32);
   }}
   .org-logo-md {{ width: 74px; height: 74px; object-fit: contain; display: block; }}
   .svg-md svg {{ width: 70px; height: 70px; color: #0B1120; display: block; }}
   .hero-logo-wrap {{
     background: #FFFFFF; border-radius: 30px; padding: 18px;
     border: 4px solid {spec.accent_hex};
-    box-shadow: 0 0 42px {spec.accent_hex}55, 0 16px 36px rgba(0,0,0,0.55);
+    box-shadow: 0 0 36px {spec.accent_hex}44, 0 16px 32px rgba(0,0,0,0.24);
   }}
   .org-logo-lg {{ width: 152px; height: 152px; object-fit: contain; display: block; }}
   .svg-fallback svg {{ width: 144px; height: 144px; color: #0B1120; display: block; }}
   .matrix-card, .split-card, .clause-card, .sector-card, .stamp-box {{
     position: relative;
-    background: rgba(15,23,42,0.90); backdrop-filter: blur(8px);
-    border: 3px solid {spec.accent_hex};
-    border-radius: 26px; padding: 30px;
-    box-shadow: 0 26px 52px rgba(0,0,0,0.65);
+    background: {card_bg}; color: {card_fg};
+    border: 4px solid {spec.accent_hex};
+    border-radius: 26px; padding: 28px;
+    box-shadow: {card_shadow};
   }}
   .matrix-card {{ padding-top: 52px; }}
   .m-row {{
     display: flex; justify-content: space-between; align-items: center;
-    padding: 13px 0; border-bottom: 1px solid rgba(148,163,184,0.22);
-    font-size: 32px; font-weight: 800;
+    padding: 13px 0; border-bottom: 1.5px solid {row_border};
+    font-size: 32px; font-weight: 800; color: {card_fg};
   }}
   .m-row:last-child {{ border-bottom: none; }}
   .ok {{ background: #10B981; color: #052E16; padding: 4px 16px; border-radius: 8px; }}
-  .no {{ background: #EF4444; color: #FFFFFF; padding: 4px 16px; border-radius: 8px; }}
+  .no {{ background: #DC2626; color: #FFFFFF; padding: 4px 16px; border-radius: 8px; }}
   .stamp-box {{
     display: flex; flex-direction: column; align-items: center; gap: 20px; overflow: hidden;
   }}
   .radar-rings {{
     position: absolute; width: 360px; height: 360px; border-radius: 50%;
-    border: 2px dashed {spec.secondary_hex}44; pointer-events: none;
+    border: 2px dashed {spec.accent_hex}44; pointer-events: none;
   }}
   .stamp {{
     position: relative; z-index: 2;
     font-size: 40px; font-weight: 900; border: 5px solid {spec.accent_hex};
     color: {spec.accent_hex}; padding: 8px 26px; border-radius: 14px; transform: rotate(-4deg);
-    background: rgba(9,13,36,0.9);
+    background: {stamp_bg};
   }}
   .split-card {{ display: flex; flex-direction: column; gap: 22px; text-align: center; padding-top: 52px; }}
-  .sp-top {{ background: {spec.accent_hex}; color: #0B1120; padding: 22px; border-radius: 14px; font-size: 34px; font-weight: 900; }}
+  .sp-top {{ background: {spec.accent_hex}; color: #FFFFFF; padding: 22px; border-radius: 14px; font-size: 34px; font-weight: 900; }}
   .sp-bot {{ background: {spec.secondary_hex}; color: #FFFFFF; padding: 22px; border-radius: 14px; font-size: 34px; font-weight: 900; }}
-  .clause-card {{ background: #F8FAFC; color: #0F172A; border-color: #F59E0B; transform: rotate(1.2deg); padding-top: 36px; }}
+  .clause-card {{ background: #FFFFFF; color: #0F172A; border-color: #DC2626; transform: rotate(1.2deg); padding-top: 36px; }}
   .clause-hdr {{ font-size: 22px; font-weight: 900; color: #DC2626; margin-bottom: 12px; }}
   .clause-body {{ font-size: 30px; line-height: 1.3; font-weight: 700; }}
   .clause-body mark {{ background: #FDE047; padding: 2px 6px; }}
   .sector-card {{ display: flex; flex-direction: column; align-items: center; gap: 20px; }}
-  .sector-sub {{ font-size: 34px; font-weight: 900; color: #FFFFFF; text-align: center; }}
+  .sector-sub {{ font-size: 34px; font-weight: 900; color: {sector_fg}; text-align: center; }}
   /* Keep bottom-right 220x80 clear for YouTube timestamp badge */
   .bottom {{ display: flex; justify-content: flex-start; align-items: center; }}
   .brand-tag {{
-    font-size: 23px; font-weight: 800; color: #CBD5E1; letter-spacing: 0.08em;
-    background: rgba(15,23,42,0.72); padding: 6px 16px; border-radius: 8px;
+    font-size: 23px; font-weight: 800; color: {brand_fg}; letter-spacing: 0.08em;
+    background: {brand_bg}; padding: 6px 16px; border-radius: 8px;
   }}
 </style>
 </head>
@@ -496,7 +603,10 @@ def build_thumbnail_html(
     <div class="hero">
       <h1>{html.escape(spec.hero_line_1)}</h1>
       <h2>{html.escape(spec.hero_line_2)}</h2>
-      <div class="sub-bar">{html.escape(spec.sub_callout)}</div>
+      <div class="hero-foot">
+        <div class="sub-bar">{html.escape(spec.sub_callout)}</div>
+        <div class="thumb-mascot">{thumb_mascot}</div>
+      </div>
     </div>
     <div>{right_panel}</div>
   </div>
@@ -505,6 +615,31 @@ def build_thumbnail_html(
   </div>
 </body>
 </html>"""
+
+
+def select_rotated_thumbnail(
+    job: VerifiedJob,
+    thumb_paths: list[Path],
+    state_path: Optional[Path] = None,
+) -> Optional[Path]:
+    """Rotate across the 3 generated thumbnail archetypes/color worlds on every upload."""
+    if not thumb_paths:
+        return None
+    rot_file = state_path or (OUTPUT_DIR / ".thumb_rotation.json")
+    last_idx = -1
+    if rot_file.exists():
+        try:
+            last_idx = int(json.loads(rot_file.read_text(encoding="utf-8")).get("last_idx", -1))
+        except Exception:
+            last_idx = -1
+    seed = sum((i + 1) * ord(ch) for i, ch in enumerate(job.job_id or "CS")) % len(thumb_paths)
+    pick_idx = (last_idx + 1) % len(thumb_paths) if last_idx >= 0 else seed
+    try:
+        rot_file.parent.mkdir(parents=True, exist_ok=True)
+        rot_file.write_text(json.dumps({"last_idx": pick_idx, "last_job": job.job_id}), encoding="utf-8")
+    except Exception:
+        pass
+    return thumb_paths[pick_idx]
 
 
 async def generate_thumbnails_for_job(

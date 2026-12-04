@@ -2,16 +2,26 @@ name: 02 Produce & Upload Approved Videos
 
 on:
   schedule:
-    - cron: "17 1 * * *"   # ~06:47 AM IST (Catches overnight radar auto-approvals)
-    - cron: "23 6 * * *"   # ~11:53 AM IST (Afternoon prime window)
-    - cron: "41 10 * * *"  # ~04:11 PM IST (Mid-evening retry window)
-    - cron: "13 13 * * *"  # ~06:43 PM IST (Evening safety window; finishes well before IST midnight)
+    - cron: "41 1 * * *"   # ~07:11 AM IST -> Short #1
+    - cron: "53 5 * * *"   # ~11:23 AM IST -> Long #1 (Live CS Job or Top-5 Compilation)
+    - cron: "59 10 * * *"  # ~04:29 PM IST -> Short #2
+    - cron: "23 14 * * *"  # ~07:53 PM IST -> Long #2 (Evergreen Masterclass / Sunday Radar)
   workflow_dispatch:
     inputs:
-      max_daily_long:
-        description: "Max Long+Short pairs per IST day (default 1)"
+      slot_mode:
+        description: "Slot type: auto, short_only, long_only, or long_plus_short"
         required: false
-        default: "1"
+        default: "auto"
+        type: string
+      max_daily_long:
+        description: "Max Long videos per IST day (default 2)"
+        required: false
+        default: "2"
+        type: string
+      max_daily_short:
+        description: "Max Shorts per IST day (default 2)"
+        required: false
+        default: "2"
         type: string
       breaking_mode:
         description: "Allow +1 emergency Breaking slot today when Tier-1 Permanent CS alert drops"
@@ -75,7 +85,9 @@ jobs:
           DEFAULT_PRIVACY_STATUS: public
           STRICT_AI_ONLY: "true"
           AUTO_FILL_EVERGREEN: "true"
-          MAX_DAILY_LONG: ${{ inputs.max_daily_long || '1' }}
+          SLOT_MODE: ${{ inputs.slot_mode || 'auto' }}
+          MAX_DAILY_LONG: ${{ inputs.max_daily_long || '2' }}
+          MAX_DAILY_SHORT: ${{ inputs.max_daily_short || '2' }}
           BREAKING_MODE: ${{ inputs.breaking_mode || 'false' }}
         run: python -m src.pipeline.produce_approved
 

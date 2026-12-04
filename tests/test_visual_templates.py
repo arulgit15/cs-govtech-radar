@@ -77,16 +77,52 @@ def test_mascot_rotation_outro_cta_and_sfx(tmp_path):
     assert all(p.exists() and p.stat().st_size > 1000 for p in sfx.values())
 
 
-def test_three_unique_thumbnail_archetypes_generated():
+def test_three_unique_thumbnail_archetypes_generated(tmp_path):
+    from src.thumbnails.generate_thumbnails import THUMB_WORLDS, _apply_world, select_rotated_thumbnail
+
     job = _sample_job()
     variants = _default_variants(job)
     assert len(variants) == 3
     assert len({v.archetype for v in variants}) == 3
+    assert len({v.color_world for v in variants}) == 3
+    for world_id in ("WHITE_CRIMSON", "YELLOW_INK", "BLUE_WHITE_CLEAN", "DARK_RED_GOLD"):
+        assert world_id in THUMB_WORLDS
     for v in variants:
         thumb_html = build_thumbnail_html(v, job, logo_data_uri="data:image/png;base64,iVBORw0KGgo=")
         assert "width: 1280px; height: 720px;" in thumb_html
         assert "CS GOVTECH RADAR" in thumb_html
+        assert "mascot-svg" in thumb_html
         assert "data:image/png;base64," in thumb_html
+
+    white_red_html = build_thumbnail_html(_apply_world(variants[0], "WHITE_CRIMSON"), job)
+    assert "#FFFFFF" in white_red_html and "#DC2626" in white_red_html
+
+    rot_file = tmp_path / "thumb_rot.json"
+    fake_thumbs = [tmp_path / "t1.png", tmp_path / "t2.png", tmp_path / "t3.png"]
+    p1 = select_rotated_thumbnail(job, fake_thumbs, state_path=rot_file)
+    p2 = select_rotated_thumbnail(job, fake_thumbs, state_path=rot_file)
+    assert p1 != p2  # Consecutive uploads never reuse the same thumbnail archetype/palette index
+
+    # Verify OUTRO_CTA Shorts suppress duplicate .card box & Evergreen seed has 100 topics
+    import json
+    from pathlib import Path
+    from src.models import SceneSpec
+
+    outro_with_bullets = SceneSpec(
+        scene_id=4,
+        section_label="CTA",
+        visual_type="OUTRO_CTA",
+        headline="Watch Full Guide",
+        bullets=["Redundant card"],
+        narration="Subscribe for updates.",
+    )
+    outro_html = build_scene_html(outro_with_bullets, job, total_scenes=4, is_short=True, theme_id="BLUE_HOODIE_DOODLE")
+    assert 'class="outro-wrap"' in outro_html
+    assert 'class="card pop-in"' not in outro_html
+
+    seed_items = json.loads((Path(__file__).resolve().parents[1] / "config" / "evergreen_seed.json").read_text(encoding="utf-8"))
+    assert len(seed_items) >= 100
+    assert len({it["idea_id"] for it in seed_items}) == len(seed_items)
 
 
 def test_seo_formatter_chapters_urls_and_shorts_bridge(tmp_path):
@@ -286,3 +322,52 @@ def test_failed_upload_keeps_retry_eligibility(monkeypatch):
     monkeypatch.setattr(fake_client, "_ensure_tab", lambda *a: _FakeWS())
     requeued = fake_client.get_approved_jobs()
     assert len(requeued) == 1 and requeued[0][1].job_id == "RETRY-1"
+
+
+def test_staggered_2_long_2_short_slot_routing(monkeypatch):
+    import asyncio
+    from src.pipeline import produce_approved as pa
+
+    calls: list[tuple[str, str]] = []
+
+    class _StaggerSheets:
+        def has_job_id(self, _):
+            return False
+
+        def get_active_roundup_jobs(self):
+            return []
+
+        def get_approved_jobs(self):
+            return []
+
+        def get_next_evergreen_topic(self, for_short=False):
+            return (12, {"Idea_ID": "EG-091" if for_short else "EG-003", "Topic": "OS Deadlock Revision", "Bucket": "Prep Bites" if for_short else "Core Evergreen"})
+
+        def mark_evergreen_uploaded(self, row, url, status):
+            calls.append((f"mark:{row}:{status}", url))
+
+    async def _fake_render(job, pkg, mode="APPROVED_LONG", upload_to_youtube=True, theme_override=None, slot_mode="long_plus_short"):
+        calls.append((slot_mode, job.job_id))
+        return {
+            "job_id": job.job_id,
+            "recommended_title": "t",
+            "pinned_comment": "c",
+            "long_url": "https://youtu.be/L1" if slot_mode != "short_only" else "",
+            "short_url": "https://youtu.be/S1" if slot_mode != "long_only" else "",
+            "upload_status": "Published_Public",
+        }
+
+    monkeypatch.setattr(pa.SheetsClient, "from_env_optional", classmethod(lambda cls: _StaggerSheets()))
+    monkeypatch.setattr(pa, "count_today_uploads_by_type", lambda: (1, 1))
+    monkeypatch.setattr(pa, "generate_evergreen_package", lambda rec: (_sample_job().model_copy(update={"job_id": rec["Idea_ID"]}), build_deterministic_video_package(_sample_job())))
+    monkeypatch.setattr(pa, "render_and_upload_package", _fake_render)
+    monkeypatch.setenv("MAX_DAILY_LONG", "2")
+    monkeypatch.setenv("MAX_DAILY_SHORT", "2")
+    monkeypatch.setenv("SLOT_MODE", "short_only")
+    res_s = asyncio.run(pa.run_approved_queue())
+    assert len(res_s) == 1 and ("short_only", "EG-091") in calls and ("mark:12:SHORT_DONE", "https://youtu.be/S1") in calls
+
+    calls.clear()
+    monkeypatch.setenv("SLOT_MODE", "long_only")
+    res_l = asyncio.run(pa.run_approved_queue())
+    assert len(res_l) == 1 and ("long_only", "EG-003") in calls

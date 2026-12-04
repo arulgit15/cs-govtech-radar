@@ -188,6 +188,19 @@ def _score_salary(salary: str) -> float:
     return 5.0
 
 
+def _is_narrow_long_fit(job: VerifiedJob) -> bool:
+    """Route PhD-only faculty & tiny 1-2 post contract notices to Shorts/Roundups instead of solo Long videos."""
+    m = job.degree_matrix
+    no_grad_cs = m.btech_cse != "Yes" and m.btech_it != "Yes" and m.mca != "Yes" and m.bca != "Yes"
+    txt = f"{job.job_title} {m.equivalence_quote}".lower()
+    if no_grad_cs and any(k in txt for k in ("ph.d", "phd", "doctorate")):
+        return True
+    vac = _extract_first_int(job.vacancy_count)
+    if job.recruitment_type in ("Contract", "Project") and 0 < vac <= 2 and _score_org_reputation(job) < 8.5:
+        return True
+    return False
+
+
 def score_opportunity(job: VerifiedJob, today: date | None = None) -> Tuple[float, int, str]:
     """Return (cs_relevance_points, opportunity_score_0_100, video_priority)."""
     if not job.has_cs_it_post or job.role_track == "Non_CS":
@@ -239,5 +252,8 @@ def score_opportunity(job: VerifiedJob, today: date | None = None) -> Tuple[floa
         priority = "Standard"
     else:
         priority = "Roundup_Only"
+
+    if priority in ("Immediate", "High", "Standard") and _is_narrow_long_fit(job):
+        priority = "Short_Only"
 
     return cs_points, total, priority

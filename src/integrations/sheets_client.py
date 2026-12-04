@@ -104,6 +104,7 @@ class SheetsClient:
 
     def __init__(self, spreadsheet: gspread.Spreadsheet):
         self.sheet = spreadsheet
+        self._eg_synced = False
 
     @classmethod
     def from_env_optional(cls) -> Optional["SheetsClient"]:
@@ -352,17 +353,68 @@ class SheetsClient:
         ids = {v.strip() for v in ws.col_values(1)[1:] if v.strip()}
         return job_id in ids
 
-    def get_next_evergreen_topic(self) -> Optional[tuple[int, dict[str, Any]]]:
-        """Return next APPROVED or QUEUED topic row from Evergreen_Queue."""
+    def sync_evergreen_backlog(self) -> int:
+        """Append any newly added Evergreen seed topics (e.g. EG-031..EG-100) into live Sheet once."""
+        if getattr(self, "_eg_synced", False):
+            return 0
+        self._eg_synced = True
+        eg_ws = self._ensure_tab("Evergreen_Queue", EVERGREEN_HEADERS)
+        existing_eg = {r[0].strip() for r in eg_ws.get_all_values()[1:] if r and r[0].strip()}
+        new_eg_rows = [
+            [
+                item["idea_id"],
+                item["bucket"],
+                item["topic"],
+                item["target_audience"],
+                item["suggested_title"],
+                str(item["evergreen_score"]),
+                "QUEUED",
+                "",
+            ]
+            for item in _load_evergreen_seed()
+            if item["idea_id"] not in existing_eg
+        ]
+        if new_eg_rows:
+            eg_ws.append_rows(new_eg_rows)
+            logger.info("Synced %d new Evergreen growth topics into Evergreen_Queue.", len(new_eg_rows))
+        return len(new_eg_rows)
+
+    def get_next_evergreen_topic(self, for_short: bool = False) -> Optional[tuple[int, dict[str, Any]]]:
+        """Return next unuploaded Evergreen topic (Short picks Prep Bites first; Long picks core roadmaps first)."""
+        self.sync_evergreen_backlog()
         ws = self._ensure_tab("Evergreen_Queue", EVERGREEN_HEADERS)
         records = ws.get_all_records()
-        # Prioritize explicitly APPROVED topics first, then QUEUED in order
-        for target_status in ("APPROVED", "QUEUED"):
-            for idx, rec in enumerate(records, start=2):
-                st = str(rec.get("Approval_Status", "")).strip().upper()
-                url = str(rec.get("Video_URL", "")).strip()
-                if st == target_status and not url:
-                    return idx, rec
+
+        def _candidates(statuses: tuple[str, ...]) -> list[tuple[int, dict[str, Any]]]:
+            rows: list[tuple[int, dict[str, Any]]] = []
+            for target_status in statuses:
+                for idx, rec in enumerate(records, start=2):
+                    st = str(rec.get("Approval_Status", "")).strip().upper()
+                    url = str(rec.get("Video_URL", "")).strip()
+                    if st == target_status and not url:
+                        rows.append((idx, rec))
+            return rows
+
+        cands = _candidates(("APPROVED", "QUEUED"))
+        if cands:
+            if for_short:
+                # Prioritize punchy Prep Bites / Comparisons / GovTech Future for viral Shorts
+                preferred = [
+                    r for r in cands
+                    if str(r[1].get("Bucket", "")).strip() in ("Prep Bites", "Comparison", "GovTech Future")
+                ]
+                return preferred[0] if preferred else cands[-1]
+            return cands[0]
+
+        if not for_short:
+            # If all fresh rows are used, allow Short-only items to also get full Long breakdowns
+            short_done = [
+                (idx, rec)
+                for idx, rec in enumerate(records, start=2)
+                if str(rec.get("Approval_Status", "")).strip().upper() == "SHORT_DONE"
+            ]
+            if short_done:
+                return short_done[0]
         return None
 
     def mark_evergreen_uploaded(self, row_num: int, video_url: str, status: str) -> None:
