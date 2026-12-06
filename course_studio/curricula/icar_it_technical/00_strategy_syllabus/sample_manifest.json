@@ -1,0 +1,170 @@
+{
+  "examName": "ICAR ASRB Technical (T-3 / T-4)",
+  "subjectName": "IT & Computer Science",
+  "chapterTitle": "Ch 00: ICAR Exam Pattern & 60-Day Strategy",
+  "fps": 30,
+  "slides": [
+    {
+      "slideId": 1,
+      "topicTag": "Exam Structure & Selection Rule",
+      "title": "ICAR ASRB Technical (T-3 / T-4) Blueprint",
+      "titleClarifier": "100% Merit via Single CBT \u2014 Zero Interview",
+      "slideType": "diagram",
+      "narrationText": "Welcome to day one of your ICAR Technical IT preparation. First big motivation: for T-3 and T-4 Technical posts, there is NO interview! Your final rank is decided purely out of your CBT marks. Paper one tests general knowledge, quantitative aptitude, and agriculture basics for 100 marks. Paper two tests your core Computer Science and IT subjects for another 100 marks, and this technical paper decides the top merit cutoff.",
+      "points": [
+        {
+          "text": "Selection = 100% CBT Exam (No Interview!)",
+          "clarifier": "Clear written cutoff -> straight document verification",
+          "ink": "blue",
+          "annotation": "highlight",
+          "highlightPhrase": "100% CBT Exam",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "Negative Marking active: -1/3 (or -0.25) per wrong guess",
+          "clarifier": "Skip unsure traps; protect your net score!",
+          "ink": "red",
+          "annotation": "underline",
+          "revealAtSec": 8.23
+        },
+        {
+          "text": "Part II Core IT / CS = Ultimate Rank Decider",
+          "clarifier": "OS, DBMS, Networks & Programming hold ~65% share",
+          "ink": "green",
+          "annotation": "box",
+          "revealAtSec": 16.06
+        }
+      ],
+      "diagram": {
+        "kind": "table",
+        "title": "ICAR T-3 / T-4 Paper Split",
+        "headers": [
+          "Section",
+          "Focus Area",
+          "Target Safe Score"
+        ],
+        "rows": [
+          [
+            "Part I (100 Q)",
+            "GK, Reasoning, Math, Agri",
+            "62+ Marks"
+          ],
+          [
+            "Part II (100 Q)",
+            "Core CS / IT Subjects",
+            "76+ Marks"
+          ],
+          [
+            "Total (200 Q)",
+            "Final Merit Ranklist",
+            "138+ / 200"
+          ]
+        ],
+        "highlightRow": 1
+      },
+      "sideNotes": [
+        {
+          "text": "High ROI: Zero interview bias!",
+          "ink": "red",
+          "position": "corner"
+        },
+        {
+          "text": "Solve Part II PYQs twice minimum.",
+          "ink": "green",
+          "position": "corner"
+        }
+      ],
+      "doubt": {
+        "question": "Should I memorize all Agriculture chapters equally with OS & DBMS?",
+        "teacherReply": "No! Lock 76+ in your CS/IT core first, then cover high-yield Agri basics."
+      },
+      "durationSec": 32.63
+    },
+    {
+      "slideId": 2,
+      "topicTag": "60-Day Execution Flow",
+      "title": "60-Day Zero-to-Selection Study Flow",
+      "titleClarifier": "Foundation -> PYQs -> Full Mocks",
+      "slideType": "diagram",
+      "narrationText": "How do we cover every core computer science subject cleanly in 60 days? Follow our four-step study pipeline drawn on the right. Phase one, watch each handwritten One-Shot subject class to build zero-to-exam intuition. Phase two, revise the printable A4 notebook PDF within 24 hours. Phase three, drill GATE, NIC, and ASRB previous year questions. And phase four, practice negative-marking discipline in timed mock tests.",
+      "points": [
+        {
+          "text": "Step 1: One-Shot Conceptual Notebook Classes",
+          "clarifier": "Understand 'Why', not dry definitions",
+          "ink": "blue",
+          "annotation": "highlight",
+          "highlightPhrase": "One-Shot Conceptual",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "Step 2: 24-Hour Notebook Margin Revision Rule",
+          "clarifier": "Re-read yellow highlights & red side-notes only",
+          "ink": "black",
+          "annotation": "none",
+          "revealAtSec": 8.03
+        },
+        {
+          "text": "Step 3: Drill NIC + GATE + ASRB Technical PYQs",
+          "clarifier": "70% of PSU/ICAR questions repeat core PYQ patterns",
+          "ink": "green",
+          "annotation": "box",
+          "revealAtSec": 15.66
+        }
+      ],
+      "diagram": {
+        "kind": "flowchart",
+        "title": "60-Day Study Loop",
+        "ink": "blue",
+        "items": [
+          "1. One-Shot Handwritten Class (2.5h)",
+          "2. Same-Day A4 Highlight Revision",
+          "3. Timed NIC / GATE PYQ Drill",
+          "4. Error-Notebook Mistake Log"
+        ]
+      },
+      "sideNotes": [
+        {
+          "text": "Never skip your Error-Notebook!",
+          "ink": "red",
+          "position": "corner"
+        }
+      ],
+      "durationSec": 31.79
+    },
+    {
+      "slideId": 3,
+      "topicTag": "Quick PYQ Check (+1 or -0.25?)",
+      "title": "Rapid Strategy & Technical Warmup Quiz",
+      "titleClarifier": "5-Second Exam Hall Decision Check",
+      "slideType": "quiz",
+      "narrationText": "Before we close today's strategy briefing, test your exam hall mindset with one rapid question! In ICAR ASRB Technical T-3 and T-4 recruitment for Computer Science, which factor carries the weightage after clearing the CBT written exam? Take five seconds to lock your answer in the comments. Three, two, one! The correct answer is Option B: Zero interview weightage, merit is 100 percent based on CBT marks. Don't get trapped by interview myths \u2014 focus everything on CBT accuracy!",
+      "points": [],
+      "sideNotes": [
+        {
+          "text": "Always check negative mark ratio!",
+          "ink": "red",
+          "position": "corner"
+        },
+        {
+          "text": "Comment A/B/C/D below!",
+          "ink": "green",
+          "position": "corner"
+        }
+      ],
+      "quiz": {
+        "question": "In ICAR ASRB T-3 / T-4 CS Technical selection, what weightage does the Personal Interview carry?",
+        "options": [
+          "20% Interview + 80% CBT",
+          "0% (100% CBT Written Merit)",
+          "50% Interview + 50% Skill",
+          "15% Academic + 85% CBT"
+        ],
+        "correctIndex": 1,
+        "trapNote": "Senior T-6/ARS posts have interviews, NOT T-3/T-4 Technical! Stay focused on CBT score.",
+        "countdownSec": 5
+      },
+      "durationSec": 36.5
+    }
+  ],
+  "masterAudioFile": "audio/icar_it_technical_00_strategy_syllabus_sample.wav"
+}

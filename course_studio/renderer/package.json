@@ -1,0 +1,26 @@
+{
+  "name": "cs-handwritten-classroom-renderer",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "remotion bundle src/index.ts",
+    "studio": "remotion studio src/index.ts"
+  },
+  "dependencies": {
+    "@fontsource/architects-daughter": "^5.1.0",
+    "@fontsource/caveat": "^5.1.0",
+    "@fontsource/patrick-hand": "^5.1.0",
+    "@remotion/bundler": "^4.0.286",
+    "@remotion/cli": "^4.0.286",
+    "@remotion/media": "^4.0.286",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.286",
+    "roughjs": "^4.6.6"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.3",
+    "typescript": "^5.6.3"
+  }
+}

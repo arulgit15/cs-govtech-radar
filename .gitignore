@@ -27,3 +27,13 @@ tmp/
 *.vtt
 *.pdf
 !tests/fixtures/*.pdf
+
+# Course Studio heavy dependencies & rendered classroom media
+course_studio/renderer/node_modules/
+course_studio/renderer/dist/
+course_studio/renderer/build/
+course_studio/renderer/.remotion/
+course_studio/renderer/public/audio/
+course_studio/renders/
+course_studio/audio/
+course_studio/notes_pdf/
