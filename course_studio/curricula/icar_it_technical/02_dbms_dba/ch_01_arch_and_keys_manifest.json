@@ -1,0 +1,173 @@
+{
+  "examName": "ICAR ASRB T-4 \u2022 IBPS SO \u2022 NET \u2022 GATE",
+  "subjectName": "Subject 01: DBMS & DBA",
+  "chapterTitle": "Ch 01: DBMS Architecture, Independence & Keys",
+  "chapterSlug": "ch_01_arch_and_keys",
+  "fps": 30,
+  "slides": [
+    {
+      "slideId": 1,
+      "topicTag": "ANSI/SPARC 3-Schema Model",
+      "examTier": "foundation",
+      "title": "Why 3 Levels? (Zero-to-One Intuition)",
+      "titleClarifier": "Hide complex disk bytes from normal users",
+      "slideType": "diagram",
+      "narrationText": "Welcome to Subject One of our Complete 2027 Foundation and ICAR T-4 Information Technology series: DBMS and Database Administration. Imagine a bank ATM or university exam portal. Thousands of students open their scorecard screen, while database admins tune indexes inside SSD blocks. If changing a disk index forced every app screen to rewrite its SQL code, systems would crash every week! That is why DBMS uses the ANSI-SPARC Three-Schema Architecture. On top sits the External View Level tailored per user role. In the middle sits the Conceptual Logical Level storing full tables, keys, and rules. At the bottom sits the Physical Internal Level managing B-Plus tree pages and byte storage on disk.",
+      "points": [
+        {
+          "text": "External Level -> Custom user views (e.g. Student Scorecard)",
+          "clarifier": "Security layer: hide salary columns from clerks",
+          "ink": "blue",
+          "annotation": "highlight",
+          "highlightPhrase": "External Level",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "Conceptual Level -> Global logical design (Tables + Keys + Rules)",
+          "clarifier": "Created by DB Designers; hardware independent!",
+          "ink": "black",
+          "annotation": "none",
+          "revealAtSec": 13.13
+        },
+        {
+          "text": "Physical Level -> Actual disk blocks, pointers & compression",
+          "clarifier": "DBA optimizes B+ trees & partitions here",
+          "ink": "green",
+          "annotation": "box",
+          "revealAtSec": 25.86
+        }
+      ],
+      "diagram": {
+        "kind": "layers",
+        "title": "3-Schema Architecture Stack",
+        "ink": "blue",
+        "items": [
+          "1. External Level (Views 1, 2, 3...)",
+          "2. Conceptual Schema (Logical Tables)",
+          "3. Internal / Physical Schema (Disk Blocks)"
+        ]
+      },
+      "sideNotes": [
+        {
+          "text": "Top MCQ: Physical Independence is EASIER than Logical!",
+          "ink": "red",
+          "position": "corner"
+        },
+        {
+          "text": "Mapping keeps views shielded from disk changes.",
+          "ink": "green",
+          "position": "corner"
+        }
+      ],
+      "doubt": {
+        "question": "If I add an index to speed up a slow query, which data independence shields my SQL views?",
+        "teacherReply": "Physical Data Independence! Conceptual schema stays unchanged when storage indexes change."
+      },
+      "durationSec": 53.05
+    },
+    {
+      "slideId": 2,
+      "topicTag": "Key Hierarchy & NULL Rules",
+      "examTier": "tier1_icar_ibps",
+      "title": "Keys Decoded: Super vs Candidate vs Foreign",
+      "titleClarifier": "Candidate = Minimal Super Key (No extra fat!)",
+      "slideType": "diagram",
+      "narrationText": "Every ICAR, IBPS SO, and NIC paper asks at least two questions on Database Keys. Keep this ladder crystal clear in your notebook. Any set of columns that uniquely identifies every row is a Super Key, even if it carries extra redundant columns like Roll Number plus Name. Strip away every unnecessary column until removing one more breaks uniqueness, and you get a minimal Candidate Key. Pick one Candidate Key for fast primary lookup: that is your Primary Key, which can NEVER be NULL. All leftover Candidate Keys become Alternate Keys. Finally, a Foreign Key links one table back to a Candidate or Primary Key, and remember the favorite exam trap: a Foreign Key CAN contain NULL values and duplicates unless blocked by NOT NULL!",
+      "points": [
+        {
+          "text": "Super Key = Unique identifier (allows extra columns)",
+          "clarifier": "e.g., {RegNo, Name, Email} is Super, not minimal",
+          "ink": "blue",
+          "annotation": "none",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "Candidate Key = Minimal Super Key (Zero redundant cols!)",
+          "clarifier": "Chosen 1 -> Primary Key; Remaining -> Alternate Keys",
+          "ink": "green",
+          "annotation": "highlight",
+          "highlightPhrase": "Minimal Super Key",
+          "revealAtSec": 12.92
+        },
+        {
+          "text": "Primary Key != NULL  vs  Foreign Key CAN be NULL!",
+          "clarifier": "Entity Integrity forbids PK=NULL; Ref Integrity allows FK=NULL",
+          "ink": "red",
+          "annotation": "underline",
+          "revealAtSec": 25.45
+        }
+      ],
+      "diagram": {
+        "kind": "table",
+        "title": "Key Comparison Cheat Sheet",
+        "headers": [
+          "Key Type",
+          "Allows NULL?",
+          "Allows Duplicate?"
+        ],
+        "rows": [
+          [
+            "Primary Key",
+            "NEVER (Entity Rule)",
+            "NEVER"
+          ],
+          [
+            "Candidate / Alt",
+            "Up to 1 NULL (SQL)",
+            "NEVER"
+          ],
+          [
+            "Foreign Key",
+            "YES (Allowed!)",
+            "YES (1-to-Many)"
+          ]
+        ],
+        "highlightRow": 2
+      },
+      "sideNotes": [
+        {
+          "text": "GATE Formula: If 1 attr A is only CK -> 2^(n-1) Super Keys!",
+          "ink": "red",
+          "position": "corner"
+        }
+      ],
+      "durationSec": 52.18
+    },
+    {
+      "slideId": 3,
+      "topicTag": "Tier 1\u20132 Exam PYQ Check",
+      "examTier": "tier2_net_nic",
+      "title": "Ch 01 PYQ Drill: Independence & Super Keys",
+      "titleClarifier": "ICAR +3/-1 Accuracy Check \u2014 No Blind Guessing!",
+      "slideType": "quiz",
+      "narrationText": "Let us test Chapter One right now with a classic UGC NET and GATE counting trap! Suppose a relation R has five attributes: A, B, C, D, and E, and attribute A alone is the ONLY Candidate Key. How many distinct Super Keys exist in relation R? Take five seconds and lock your answer in the comments. Three, two, one! Every Super Key MUST include A, and for the remaining four attributes B, C, D, E, each can either be present or absent. Two to the power four equals sixteen Super Keys \u2014 Option C! Remember: two to the power n minus size of single key!",
+      "points": [],
+      "sideNotes": [
+        {
+          "text": "ICAR Trap: Do not answer 2^5 - 1 = 31!",
+          "ink": "red",
+          "position": "corner"
+        },
+        {
+          "text": "Subset MUST contain A completely!",
+          "ink": "green",
+          "position": "corner"
+        }
+      ],
+      "quiz": {
+        "question": "Relation R(A,B,C,D,E) has ONLY candidate key {A}. Total number of Super Keys of R is:",
+        "options": [
+          "31",
+          "15",
+          "16 (2^(5-1))",
+          "5"
+        ],
+        "correctIndex": 2,
+        "trapNote": "A must be inside every Super Key; remaining 4 attributes yield 2^4 = 16 subsets (incl. {A} itself!).",
+        "countdownSec": 5
+      },
+      "durationSec": 42.69
+    }
+  ],
+  "masterAudioFile": "audio/icar_it_technical_02_dbms_dba_ch_01_arch_and_keys.wav"
+}

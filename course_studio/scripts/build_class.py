@@ -296,8 +296,25 @@ def generate_manifest_with_gemini_or_fallback(
     source_text: str,
     mode: str,
     offline_only: bool = False,
+    chapter_index: int | None = None,
 ) -> dict[str, Any]:
-    """Create structured handwritten LessonManifest from sources via Gemini, falling back cleanly."""
+    """Load curated multi-chapter curriculum.json when present, else generate via Gemini or fallback."""
+    curriculum_file = CURRICULA_DIR / exam / subject / "curriculum.json"
+    if curriculum_file.exists():
+        curriculum = json.loads(curriculum_file.read_text(encoding="utf-8"))
+        chapters = curriculum.get("chapters", [])
+        if chapters:
+            idx = max(0, (chapter_index - 1) if chapter_index else 0)
+            chosen = chapters[min(idx, len(chapters) - 1)]
+            return {
+                "examName": curriculum.get("examName", exam),
+                "subjectName": curriculum.get("subjectName", subject),
+                "chapterTitle": chosen.get("chapterTitle", f"Chapter {idx + 1}"),
+                "chapterSlug": chosen.get("chapterSlug", f"ch_{idx + 1:02d}"),
+                "fps": curriculum.get("fps", FPS),
+                "slides": chosen.get("slides", []),
+            }
+
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if offline_only or not api_key or (exam == "icar_it_technical" and subject == "00_strategy_syllabus" and mode == "sample"):
         return _build_generic_source_manifest(exam, subject, source_text, mode)
@@ -314,13 +331,13 @@ def generate_manifest_with_gemini_or_fallback(
             f"for exam `{exam}`, subject `{subject}`, mode `{mode}` based strictly on the source material below.\n"
             "Rules:\n"
             "- Keep bullet points crisp (<14 words each), simple student-friendly language, with short `clarifier` notes.\n"
-            "- Assign ink colors rotating across `blue`, `black`, `green`, `red`, and yellow `highlight` phrases.\n"
+            "- Assign ink colors rotating across `blue`, `black`, `green`, `red`, yellow `highlight` phrases, and `examTier` (`foundation` | `tier1_icar_ibps` | `tier2_net_nic` | `tier3_gate`).\n"
             "- Write warm, natural `narrationText` per slide suitable for spoken Indian-English teacher voiceover.\n"
-            "- Return pure JSON matching: {examName, subjectName, chapterTitle, fps: 30, slides: [{slideId, topicTag, title, titleClarifier, slideType, narrationText, points:[{text,clarifier,ink,annotation,highlightPhrase}], diagram?, sideNotes:[{text,ink,position}], doubt?, quiz?, durationSec}]}.\n\n"
+            "- Return pure JSON matching: {examName, subjectName, chapterTitle, fps: 30, slides: [{slideId, topicTag, title, titleClarifier, examTier, slideType, narrationText, points:[{text,clarifier,ink,annotation,highlightPhrase}], diagram?, sideNotes:[{text,ink,position}], doubt?, quiz?, durationSec}]}.\n\n"
             f"SOURCE MATERIAL:\n{source_text[:28000]}"
         )
         resp = client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=prompt,
             config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.35),
         )
@@ -332,6 +349,51 @@ def generate_manifest_with_gemini_or_fallback(
         print(f"[CourseStudio] Gemini fallback activated ({exc})")
 
     return _build_generic_source_manifest(exam, subject, source_text, mode)
+
+
+def write_full_subject_workbook(exam: str, subject: str) -> Path | None:
+    """When curriculum.json exists, emit an all-chapters printable A4 revision workbook."""
+    curriculum_file = CURRICULA_DIR / exam / subject / "curriculum.json"
+    if not curriculum_file.exists():
+        return None
+    curriculum = json.loads(curriculum_file.read_text(encoding="utf-8"))
+    out_dir = NOTES_DIR / exam
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_md = out_dir / f"{subject}_full_workbook.md"
+
+    lines = [
+        f"# {curriculum.get('examName', exam)} — {curriculum.get('subjectName', subject)}",
+        "> Printable Student Handwritten-Style Master Workbook & Tier 1–3 PYQ Bank",
+        "",
+    ]
+    for ch_idx, ch in enumerate(curriculum.get("chapters", []), start=1):
+        lines.append(f"## {ch.get('chapterTitle', f'Chapter {ch_idx}')}")
+        lines.append("")
+        for s_idx, s in enumerate(ch.get("slides", []), start=1):
+            tier = s.get("examTier", "foundation")
+            lines.append(f"### {ch_idx}.{s_idx} {s.get('title', '')} `[{tier}]`")
+            if s.get("titleClarifier"):
+                lines.append(f"*Quick Note:* `{s['titleClarifier']}`")
+            lines.append("")
+            for p in s.get("points", []):
+                clr = f" _(-> {p['clarifier']})_" if p.get("clarifier") else ""
+                lines.append(f"- **{p.get('text', '')}**{clr}")
+            if s.get("diagram") and s["diagram"].get("rows"):
+                hdr = s["diagram"].get("headers", [])
+                lines.extend(["", "| " + " | ".join(hdr) + " |", "| " + " | ".join(["---"] * len(hdr)) + " |"])
+                for r in s["diagram"]["rows"]:
+                    lines.append("| " + " | ".join(r) + " |")
+            if s.get("quiz"):
+                q = s["quiz"]
+                ans = q["options"][q["correctIndex"]] if q.get("options") else ""
+                lines.append(f"\n> **PYQ Drill:** {q.get('question', '')}")
+                lines.append(f"> **Answer:** `{ans}` — *Trap Alert:* {q.get('trapNote', '')}")
+            for sn in s.get("sideNotes", []):
+                lines.append(f"- *Margin Tip:* {sn.get('text', '')}")
+            lines.append("")
+
+    out_md.write_text("\n".join(lines), encoding="utf-8")
+    return out_md
 
 
 def write_printable_study_notes(exam: str, subject: str, manifest: dict[str, Any]) -> Path:
@@ -678,18 +740,64 @@ def main() -> int:
     parser.add_argument("--exam", default="icar_it_technical")
     parser.add_argument("--subject", default="00_strategy_syllabus")
     parser.add_argument("--mode", choices=["sample", "chapter", "marathon"], default="sample")
+    parser.add_argument("--chapter", type=int, default=None, help="Chapter index (1-based) inside curriculum.json")
     parser.add_argument("--render", action="store_true", help="Synthesize voiceover + render MP4 via Remotion")
     parser.add_argument("--shorts", action="store_true", help="Clip 9:16 Short from Quiz/Key slide")
+    parser.add_argument("--stitch", action="store_true", help="Stitch rendered chapter MP4s into One-Shot Marathon")
     parser.add_argument("--offline-only", action="store_true", help="Skip Gemini API and build deterministically")
     args = parser.parse_args()
 
     source_text, source_files = load_sources_for_subject(args.exam, args.subject)
     print(f"[CourseStudio] Loaded {len(source_files)} source file(s) from {args.exam}/{args.subject}")
 
+    workbook_path = write_full_subject_workbook(args.exam, args.subject)
+    if workbook_path:
+        print(f"[CourseStudio] Wrote full subject printable workbook: {workbook_path}")
+
+    curriculum_file = CURRICULA_DIR / args.exam / args.subject / "curriculum.json"
+    if args.mode == "marathon" and curriculum_file.exists():
+        curriculum = json.loads(curriculum_file.read_text(encoding="utf-8"))
+        chapters = curriculum.get("chapters", [])
+        ch_mp4s: list[Path] = []
+        ch_titles: list[str] = []
+        curr_dir = CURRICULA_DIR / args.exam / args.subject / "chapters"
+        curr_dir.mkdir(parents=True, exist_ok=True)
+        ch_renders_dir = RENDERS_DIR / args.exam / args.subject / "chapters"
+        ch_renders_dir.mkdir(parents=True, exist_ok=True)
+
+        for idx, ch in enumerate(chapters, start=1):
+            c_slug = ch.get("chapterSlug", f"ch_{idx:02d}")
+            ch_mp4 = ch_renders_dir / f"{c_slug}.mp4"
+            ch_titles.append(ch.get("chapterTitle", f"Chapter {idx}"))
+            manifest = {
+                "examName": curriculum.get("examName", args.exam),
+                "subjectName": curriculum.get("subjectName", args.subject),
+                "chapterTitle": ch.get("chapterTitle", f"Chapter {idx}"),
+                "fps": curriculum.get("fps", FPS),
+                "slides": ch.get("slides", []),
+            }
+            m_path = curr_dir / f"{c_slug}_manifest.json"
+            if args.render and not ch_mp4.exists():
+                manifest = synthesize_chapter_audio_and_sync(manifest, args.exam, args.subject, c_slug)
+                m_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+                stats = render_remotion_mp4(m_path, ch_mp4, extract_previews=True)
+                print(f"[CourseStudio] Rendered {c_slug}: {stats}")
+            else:
+                m_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+            if ch_mp4.exists():
+                ch_mp4s.append(ch_mp4)
+
+        if (args.stitch or args.render) and len(ch_mp4s) >= 2:
+            final_mp4 = RENDERS_DIR / args.exam / args.subject / f"{args.subject}_marathon_oneshot.mp4"
+            ch_txt = RENDERS_DIR / args.exam / args.subject / "youtube_chapters.txt"
+            stitch_marathon(ch_mp4s, final_mp4, ch_txt, ch_titles)
+            print(f"[CourseStudio] Stitched full One-Shot Marathon -> {final_mp4} (+ {ch_txt})")
+        return 0
+
     manifest = generate_manifest_with_gemini_or_fallback(
-        args.exam, args.subject, source_text, args.mode, offline_only=args.offline_only
+        args.exam, args.subject, source_text, args.mode, offline_only=args.offline_only, chapter_index=args.chapter
     )
-    slug = f"{args.mode}"
+    slug = manifest.get("chapterSlug") or (f"ch_{args.chapter:02d}" if args.chapter else f"{args.mode}")
     curr_dir = CURRICULA_DIR / args.exam / args.subject
     curr_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = curr_dir / f"{slug}_manifest.json"
@@ -702,7 +810,7 @@ def main() -> int:
         manifest = synthesize_chapter_audio_and_sync(manifest, args.exam, args.subject, slug)
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
-        out_mp4 = RENDERS_DIR / args.exam / args.subject / f"{args.subject}_{slug}.mp4"
+        out_mp4 = RENDERS_DIR / args.exam / args.subject / "chapters" / f"{slug}.mp4" if args.chapter else RENDERS_DIR / args.exam / args.subject / f"{args.subject}_{slug}.mp4"
         print(f"[CourseStudio] Rendering Remotion A4 Handwritten Notebook MP4 -> {out_mp4}")
         stats = render_remotion_mp4(manifest_path, out_mp4, extract_previews=True)
         print(f"[CourseStudio] Audited MP4 OK: {stats}")

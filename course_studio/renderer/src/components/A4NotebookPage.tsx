@@ -1,16 +1,25 @@
 import React from "react";
 import { interpolate, useCurrentFrame } from "remotion";
+import type { ExamTier } from "../types";
 import { INK_HEX, RoughUnderline } from "./SketchPrimitives";
+
+const TIER_BADGE: Record<ExamTier, { label: string; bg: string; color: string; border: string }> = {
+  foundation: { label: "FOUNDATION 0->1", bg: "#EFF6FF", color: "#1D4ED8", border: "#1D4ED8" },
+  tier1_icar_ibps: { label: "TIER 1: ICAR / IBPS SO", bg: "#DCFCE7", color: "#15803D", border: "#15803D" },
+  tier2_net_nic: { label: "TIER 2: UGC NET / NIC", bg: "#FEF9C3", color: "#92400E", border: "#D97706" },
+  tier3_gate: { label: "TIER 3: GATE / BARC", bg: "#FEE2E2", color: "#DC2626", border: "#DC2626" },
+};
 
 export const A4NotebookPage: React.FC<{
   examName: string;
   subjectName: string;
   chapterTitle: string;
   topicTag: string;
+  examTier?: ExamTier;
   pageNumber: number;
   totalPages: number;
   children: React.ReactNode;
-}> = ({ examName, subjectName, chapterTitle, topicTag, pageNumber, totalPages, children }) => {
+}> = ({ examName, subjectName, chapterTitle, topicTag, examTier, pageNumber, totalPages, children }) => {
   const frame = useCurrentFrame();
   const progressPct = Math.round((pageNumber / Math.max(1, totalPages)) * 100);
   const fadeIn = interpolate(frame, [0, 8], [0.85, 1], { extrapolateRight: "clamp" });
@@ -71,7 +80,24 @@ export const A4NotebookPage: React.FC<{
           <RoughUnderline width={540} ink="red" double seed={pageNumber * 5} />
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          {examTier && TIER_BADGE[examTier] && (
+            <div
+              style={{
+                fontFamily: "'Architects Daughter', cursive",
+                fontSize: 22,
+                fontWeight: 700,
+                color: TIER_BADGE[examTier].color,
+                background: TIER_BADGE[examTier].bg,
+                border: `2.5px solid ${TIER_BADGE[examTier].border}`,
+                borderRadius: 10,
+                padding: "3px 14px",
+                transform: "rotate(0.8deg)",
+              }}
+            >
+              {TIER_BADGE[examTier].label}
+            </div>
+          )}
           <div
             style={{
               fontFamily: "'Caveat', cursive",

@@ -34,6 +34,7 @@ export const ChapterComposition: React.FC<LessonManifest> = ({
               subjectName={subjectName}
               chapterTitle={chapterTitle}
               topicTag={slide.topicTag}
+              examTier={slide.examTier}
               pageNumber={idx + 1}
               totalPages={slides.length}
             >

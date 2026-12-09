@@ -39,11 +39,14 @@ export interface QuizBlock {
   countdownSec?: number;    // Default 5s
 }
 
+export type ExamTier = "foundation" | "tier1_icar_ibps" | "tier2_net_nic" | "tier3_gate";
+
 export interface NotebookSlide {
   slideId: number;
   topicTag: string;
   title: string;
   titleClarifier?: string;
+  examTier?: ExamTier;
   slideType: "concept" | "diagram" | "numerical" | "quiz" | "summary";
   points: HandwrittenPoint[];
   diagram?: DiagramSpec;

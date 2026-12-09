@@ -1,0 +1,826 @@
+{
+  "examName": "ICAR ASRB T-4 • IBPS SO • NET • GATE",
+  "subjectName": "Subject 01: DBMS & DBA",
+  "fps": 30,
+  "chapters": [
+    {
+      "chapterSlug": "ch_01_arch_and_keys",
+      "chapterTitle": "Ch 01: DBMS Architecture, Independence & Keys",
+      "slides": [
+        {
+          "slideId": 1,
+          "topicTag": "ANSI/SPARC 3-Schema Model",
+          "examTier": "foundation",
+          "title": "Why 3 Levels? (Zero-to-One Intuition)",
+          "titleClarifier": "Hide complex disk bytes from normal users",
+          "slideType": "diagram",
+          "narrationText": "Welcome to Subject One of our Complete 2027 Foundation and ICAR T-4 Information Technology series: DBMS and Database Administration. Imagine a bank ATM or university exam portal. Thousands of students open their scorecard screen, while database admins tune indexes inside SSD blocks. If changing a disk index forced every app screen to rewrite its SQL code, systems would crash every week! That is why DBMS uses the ANSI-SPARC Three-Schema Architecture. On top sits the External View Level tailored per user role. In the middle sits the Conceptual Logical Level storing full tables, keys, and rules. At the bottom sits the Physical Internal Level managing B-Plus tree pages and byte storage on disk.",
+          "points": [
+            {
+              "text": "External Level -> Custom user views (e.g. Student Scorecard)",
+              "clarifier": "Security layer: hide salary columns from clerks",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "External Level"
+            },
+            {
+              "text": "Conceptual Level -> Global logical design (Tables + Keys + Rules)",
+              "clarifier": "Created by DB Designers; hardware independent!",
+              "ink": "black",
+              "annotation": "none"
+            },
+            {
+              "text": "Physical Level -> Actual disk blocks, pointers & compression",
+              "clarifier": "DBA optimizes B+ trees & partitions here",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "layers",
+            "title": "3-Schema Architecture Stack",
+            "ink": "blue",
+            "items": [
+              "1. External Level (Views 1, 2, 3...)",
+              "2. Conceptual Schema (Logical Tables)",
+              "3. Internal / Physical Schema (Disk Blocks)"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Top MCQ: Physical Independence is EASIER than Logical!",
+              "ink": "red",
+              "position": "corner"
+            },
+            {
+              "text": "Mapping keeps views shielded from disk changes.",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "doubt": {
+            "question": "If I add an index to speed up a slow query, which data independence shields my SQL views?",
+            "teacherReply": "Physical Data Independence! Conceptual schema stays unchanged when storage indexes change."
+          },
+          "durationSec": 20
+        },
+        {
+          "slideId": 2,
+          "topicTag": "Key Hierarchy & NULL Rules",
+          "examTier": "tier1_icar_ibps",
+          "title": "Keys Decoded: Super vs Candidate vs Foreign",
+          "titleClarifier": "Candidate = Minimal Super Key (No extra fat!)",
+          "slideType": "diagram",
+          "narrationText": "Every ICAR, IBPS SO, and NIC paper asks at least two questions on Database Keys. Keep this ladder crystal clear in your notebook. Any set of columns that uniquely identifies every row is a Super Key, even if it carries extra redundant columns like Roll Number plus Name. Strip away every unnecessary column until removing one more breaks uniqueness, and you get a minimal Candidate Key. Pick one Candidate Key for fast primary lookup: that is your Primary Key, which can NEVER be NULL. All leftover Candidate Keys become Alternate Keys. Finally, a Foreign Key links one table back to a Candidate or Primary Key, and remember the favorite exam trap: a Foreign Key CAN contain NULL values and duplicates unless blocked by NOT NULL!",
+          "points": [
+            {
+              "text": "Super Key = Unique identifier (allows extra columns)",
+              "clarifier": "e.g., {RegNo, Name, Email} is Super, not minimal",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "Candidate Key = Minimal Super Key (Zero redundant cols!)",
+              "clarifier": "Chosen 1 -> Primary Key; Remaining -> Alternate Keys",
+              "ink": "green",
+              "annotation": "highlight",
+              "highlightPhrase": "Minimal Super Key"
+            },
+            {
+              "text": "Primary Key != NULL  vs  Foreign Key CAN be NULL!",
+              "clarifier": "Entity Integrity forbids PK=NULL; Ref Integrity allows FK=NULL",
+              "ink": "red",
+              "annotation": "underline"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "Key Comparison Cheat Sheet",
+            "headers": ["Key Type", "Allows NULL?", "Allows Duplicate?"],
+            "rows": [
+              ["Primary Key", "NEVER (Entity Rule)", "NEVER"],
+              ["Candidate / Alt", "Up to 1 NULL (SQL)", "NEVER"],
+              ["Foreign Key", "YES (Allowed!)", "YES (1-to-Many)"]
+            ],
+            "highlightRow": 2
+          },
+          "sideNotes": [
+            {
+              "text": "GATE Formula: If 1 attr A is only CK -> 2^(n-1) Super Keys!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 20
+        },
+        {
+          "slideId": 3,
+          "topicTag": "Tier 1–2 Exam PYQ Check",
+          "examTier": "tier2_net_nic",
+          "title": "Ch 01 PYQ Drill: Independence & Super Keys",
+          "titleClarifier": "ICAR +3/-1 Accuracy Check — No Blind Guessing!",
+          "slideType": "quiz",
+          "narrationText": "Let us test Chapter One right now with a classic UGC NET and GATE counting trap! Suppose a relation R has five attributes: A, B, C, D, and E, and attribute A alone is the ONLY Candidate Key. How many distinct Super Keys exist in relation R? Take five seconds and lock your answer in the comments. Three, two, one! Every Super Key MUST include A, and for the remaining four attributes B, C, D, E, each can either be present or absent. Two to the power four equals sixteen Super Keys — Option C! Remember: two to the power n minus size of single key!",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "ICAR Trap: Do not answer 2^5 - 1 = 31!",
+              "ink": "red",
+              "position": "corner"
+            },
+            {
+              "text": "Subset MUST contain A completely!",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "Relation R(A,B,C,D,E) has ONLY candidate key {A}. Total number of Super Keys of R is:",
+            "options": [
+              "31",
+              "15",
+              "16 (2^(5-1))",
+              "5"
+            ],
+            "correctIndex": 2,
+            "trapNote": "A must be inside every Super Key; remaining 4 attributes yield 2^4 = 16 subsets (incl. {A} itself!).",
+            "countdownSec": 5
+          },
+          "durationSec": 18
+        }
+      ]
+    },
+    {
+      "chapterSlug": "ch_02_er_modeling_reduction",
+      "chapterTitle": "Ch 02: ER Diagrams & Minimum Table Reduction",
+      "slides": [
+        {
+          "slideId": 1,
+          "topicTag": "ER Notation & Weak Entities",
+          "examTier": "foundation",
+          "title": "ER Building Blocks & Weak Entity Rules",
+          "titleClarifier": "Weak Entity has Partial Key (Dashed) + Double Border",
+          "slideType": "diagram",
+          "narrationText": "Chapter Two: ER Modeling and Table Reduction. Before creating SQL tables, architects sketch entities and relationships. Strong entities stand alone with a Primary Key and use a single rectangle. Weak entities, like Bank Loan Installments or Employee Dependents, cannot uniquely identify themselves alone, so they get a double rectangle, an identifying double diamond relationship, and mandatory Total Participation marked by double lines connecting back to the strong owner entity.",
+          "points": [
+            {
+              "text": "Double Rectangle = Weak Entity (No own Primary Key)",
+              "clarifier": "Uses Partial Key / Discriminator with dashed underline",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "Weak Entity"
+            },
+            {
+              "text": "Weak Entity ALWAYS has Total Participation (Double Line)",
+              "clarifier": "Every Dependent MUST link to an existing Employee",
+              "ink": "red",
+              "annotation": "underline"
+            },
+            {
+              "text": "Composite vs Multivalued Attribute (Phone Numbers[])",
+              "clarifier": "Multivalued attribute becomes a separate table during SQL!",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "ER Notation Visual Decoder",
+            "headers": ["Concept", "Sketch Shape", "SQL Table Effect"],
+            "rows": [
+              ["Weak Entity", "Double Rectangle", "Borrow Owner PK + Partial Key"],
+              ["Multivalued Attr", "Double Oval", "Needs NEW Separate Table!"],
+              ["Derived Attr", "Dashed Oval (Age)", "NO Column Stored (Computed)"]
+            ],
+            "highlightRow": 1
+          },
+          "sideNotes": [
+            {
+              "text": "Wait: Derived attr (DOB -> Age) takes ZERO columns!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 18
+        },
+        {
+          "slideId": 2,
+          "topicTag": "Minimum Relational Tables (GATE/NIC PYQ)",
+          "examTier": "tier3_gate",
+          "title": "ER -> Minimum Tables Shortcut Rules",
+          "titleClarifier": "1:N merges into Many side • M:N ALWAYS makes 3rd table",
+          "slideType": "diagram",
+          "narrationText": "Now look at the single highest-scoring ER diagram numerical in GATE and NIC papers: finding the minimum number of relational tables needed to convert an ER diagram without NULL bloat. Memorize these three rules! For a one-to-many relationship between Department and Employee, merge the foreign key into the Many side, giving minimum two tables. For a many-to-many relationship like Student and Course, you CANNOT merge safely—you MUST create a separate third bridge table carrying both primary keys. And for a multi-valued attribute, always add one extra table!",
+          "points": [
+            {
+              "text": "1:1 Binary -> 2 tables (or 1 merged table if Total Participation)",
+              "clarifier": "Total participation avoids NULL wasted columns",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "1:N Binary -> Minimum 2 Tables (Absorb FK on N-side!)",
+              "clarifier": "Relationship attributes also move into N-side table",
+              "ink": "green",
+              "annotation": "highlight",
+              "highlightPhrase": "Absorb FK on N-side"
+            },
+            {
+              "text": "M:N Binary -> STRICTLY 3 Tables Minimum (Cannot Merge!)",
+              "clarifier": "Bridge Table PK = Composite (PK_Left + PK_Right)",
+              "ink": "red",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "flowchart",
+            "title": "Table Reduction Decision Rule",
+            "ink": "blue",
+            "items": [
+              "Strong Entities E1, E2 -> Start with 2 Tables",
+              "1:N Relation? -> Merge into N-Side (Still 2)",
+              "M:N Relation? -> Add Bridge Table (Now 3!)",
+              "+1 Table for EACH Multivalued Attribute"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Trap: Weak Entity's Identifying 1:N merges into Weak table itself!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 19
+        },
+        {
+          "slideId": 3,
+          "topicTag": "Tier 3 ER-to-Table PYQ",
+          "examTier": "tier3_gate",
+          "title": "ER Table Reduction PYQ Challenge",
+          "titleClarifier": "Count carefully — check M:N and Multivalued attributes!",
+          "slideType": "quiz",
+          "narrationText": "Solve this GATE and UGC NET favorite in five seconds! An ER schema has two strong entities Student and Course with a many-to-many enrollment relationship, AND Student has a multivalued attribute PhoneNumbers. What is the minimum number of tables required? Count carefully in five seconds. Three, two, one! Start with Student and Course: two tables. Add the many-to-many Enrollment table: three. Add one table for Student PhoneNumbers: four tables total — Option C!",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "Multivalued attrs break 1NF -> separate table!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "Student(Roll, Name, {Phones}) —M:N(Enrolls)— Course(CID, Title). Minimum tables needed:",
+            "options": [
+              "2 Tables",
+              "3 Tables",
+              "4 Tables",
+              "5 Tables"
+            ],
+            "correctIndex": 2,
+            "trapNote": "Student (1) + Course (2) + M:N Enrolls (3) + Multivalued Phones (4). Never forget multivalued = +1 table!",
+            "countdownSec": 5
+          },
+          "durationSec": 18
+        }
+      ]
+    },
+    {
+      "chapterSlug": "ch_03_relational_algebra",
+      "chapterTitle": "Ch 03: Relational Algebra & Division Traps",
+      "slides": [
+        {
+          "slideId": 1,
+          "topicTag": "Algebra Operators & Duplicates",
+          "examTier": "tier1_icar_ibps",
+          "title": "Relational Algebra: Pure Sets (Zero Duplicates!)",
+          "titleClarifier": "π removes duplicates automatically; SQL SELECT does NOT!",
+          "slideType": "diagram",
+          "narrationText": "Chapter Three covers Relational Algebra and Calculus. Remember the fundamental exam contrast: Relational Algebra is procedural—you specify HOW to compute results step by step—whereas Tuple and Domain Relational Calculus are declarative non-procedural languages telling WHAT you want. Keep an eye on Projection Pi: because Relational Algebra operates on pure mathematical sets, Pi automatically removes duplicate rows, whereas SQL SELECT keeps duplicates unless you write DISTINCT! And whenever a question asks for ALL, EVERY, or Universal Quantifier across two tables, think immediately of the Division operator!",
+          "points": [
+            {
+              "text": "5 Basic Ops: Select (σ), Project (π), Union (∪), Diff (−), Product (×)",
+              "clarifier": "Join (⋈), Intersection (∩), Division (÷) are Derived Ops",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "5 Basic Ops"
+            },
+            {
+              "text": "Projection π(col) REMOVES duplicates (pure Set semantics!)",
+              "clarifier": "SQL SELECT keeps duplicates unless SELECT DISTINCT used",
+              "ink": "red",
+              "annotation": "underline"
+            },
+            {
+              "text": "Division (R ÷ S) solves 'Enrolled in ALL courses' queries!",
+              "clarifier": "Expressible via π, ×, − without needing extra primitives",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "Join Size Bounds (|R|=m, |S|=n)",
+            "headers": ["Join Condition", "Min Rows", "Max Rows"],
+            "rows": [
+              ["Cross Product (R × S)", "m × n", "m × n"],
+              ["Natural Join (No Key)", "0", "m × n"],
+              ["Natural Join (FK in R -> PK in S)", "0", "m (Left Size!)"]
+            ],
+            "highlightRow": 2
+          },
+          "sideNotes": [
+            {
+              "text": "Union (∪) requires Same Arity + Compatible Domains!",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "doubt": {
+            "question": "Is R1 ⋈ R2 equal to R1 × R2 when R1 and R2 have NO common attribute?",
+            "teacherReply": "YES! When common attribute set is empty, Natural Join degenerates straight into Cartesian Product R1 × R2."
+          },
+          "durationSec": 20
+        },
+        {
+          "slideId": 2,
+          "topicTag": "Tier 2–3 Relational Calculus & Division PYQ",
+          "examTier": "tier2_net_nic",
+          "title": "Algebra & TRC Safety Check Quiz",
+          "titleClarifier": "Spot the Universal Quantifier 'FOR ALL' Operator!",
+          "slideType": "quiz",
+          "narrationText": "Test your Relational Algebra instincts in five seconds! Which derived Relational Algebra operator finds students who have registered for ALL mandatory subjects stored in a second table? Lock your answer in five seconds! Three, two, one! The correct choice is Option D: Division operator. Remember: R divide by S returns X-values from R that pair with EVERY Y-value in S!",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "In SQL, Division uses NOT EXISTS(... EXCEPT ...)",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "Which Relational Algebra operator directly expresses 'Find suppliers who supply EVERY part in table Parts'?",
+            "options": [
+              "Natural Join (⋈)",
+              "Set Difference (−)",
+              "Cartesian Product (×)",
+              "Division (÷)"
+            ],
+            "correctIndex": 3,
+            "trapNote": "Natural Join only matches ONE part (existential), NOT EVERY part! 'FOR ALL' strictly maps to Division (÷).",
+            "countdownSec": 5
+          },
+          "durationSec": 18
+        }
+      ]
+    },
+    {
+      "chapterSlug": "ch_04_normalization_bcnf",
+      "chapterTitle": "Ch 04: Closures, 2NF / 3NF / BCNF & Decompositions",
+      "slides": [
+        {
+          "slideId": 1,
+          "topicTag": "Normal Forms Decision Ladder",
+          "examTier": "tier1_icar_ibps",
+          "title": "1NF -> 2NF -> 3NF -> BCNF (Zero Confusion)",
+          "titleClarifier": "Check RHS first for 3NF; check LHS ONLY for BCNF!",
+          "slideType": "diagram",
+          "narrationText": "Chapter Four is the crown jewel of DBMS across ICAR T-4, IBPS SO, UGC NET, and GATE: Normalization! Memorize our four-step notebook ladder and you will never fail a Normal Form question again. First Normal Form simply demands atomic single values per cell. Second Normal Form bans Partial Dependency, where part of a Candidate Key determines a non-prime column. Third Normal Form requires every non-trivial dependency X determines Y to have EITHER X as a Super Key, OR Y as a Prime attribute inside some Candidate Key. Boyce-Codd Normal Form, BCNF, removes that exception cleanly: for EVERY non-trivial X determines Y, X MUST be a Super Key!",
+          "points": [
+            {
+              "text": "2NF -> No Partial Dependency (Part of Key -> Non-Prime)",
+              "clarifier": "Trick: Single-attribute keys ONLY -> ALWAYS in 2NF!",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "3NF -> For X->Y: X is Super Key OR Y is Prime Attribute",
+              "clarifier": "Guaranteed Lossless + Dependency Preserving decomposition!",
+              "ink": "green",
+              "annotation": "highlight",
+              "highlightPhrase": "X is Super Key OR Y is Prime"
+            },
+            {
+              "text": "BCNF -> STRICTLY X must be Super Key for ALL X->Y",
+              "clarifier": "Lossless ALWAYS, but Dependency Preservation NOT guaranteed!",
+              "ink": "red",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "flowchart",
+            "title": "Instant BCNF / 3NF Tester",
+            "ink": "blue",
+            "items": [
+              "Step 1: Find ALL Candidate Keys via X+",
+              "Step 2: Mark Prime vs Non-Prime columns",
+              "Step 3: If all LHS = Super Key -> BCNF!",
+              "Step 4: Else if all violating RHS = Prime -> 3NF!"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Golden Fact: Any 2-Attribute table R(A,B) is ALWAYS BCNF!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "doubt": {
+            "question": "Can a relation be in 3NF and yet still suffer from update anomalies?",
+            "teacherReply": "Yes! If a Prime attribute depends on a non-superkey, 3NF passes it but BCNF flags and removes that redundancy."
+          },
+          "durationSec": 21
+        },
+        {
+          "slideId": 2,
+          "topicTag": "Tier 3 Worked Numerical Walkthrough",
+          "examTier": "tier3_gate",
+          "title": "Hand-Trace: Finding Candidate Keys & Highest NF",
+          "titleClarifier": "Worked GATE / NIC Numerical — Watch Essential Attributes!",
+          "slideType": "diagram",
+          "narrationText": "Let us trace a classic GATE numerical right here in Black and Green pen. Relation R has five attributes A, B, C, D, E with dependencies: A determines BC, CD determines E, B determines D, and E determines A. Step one: list attributes NEVER appearing on any right-hand side—Wait: A comes from E, B from A, C from A, D from B, E from CD! No single column is outside RHS! So test closures of single attributes! A plus gives A, B, C, then from B gives D, then from CD gives E—all five! Since E gives A, E is ALSO a Candidate Key! Notice B plus gives only B and D, while BC plus gives BCDE and then A! Checking B determines D: B is NOT a Super Key, and D is Non-Prime, so R violates even 2NF and 3NF! Let us check if D is inside any candidate key—no, because {A}, {E}, {BC}, {CD} cover keys, leaving D non-prime!",
+          "points": [
+            {
+              "text": "Trace A+ : {A} -> {A,B,C} -> {A,B,C,D} -> {A,B,C,D,E} (KEY!)",
+              "clarifier": "Since E -> A, {E} is also a single-attr Candidate Key",
+              "ink": "black",
+              "annotation": "highlight",
+              "highlightPhrase": "Candidate Key"
+            },
+            {
+              "text": "Check CD+ : {C,D} -> {C,D,E} -> {C,D,E,A} -> All 5 (KEY!)",
+              "clarifier": "Check BC+ -> B->D gives CD -> All 5 -> {B,C} is also Key!",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "Test B -> D : B is NOT Super Key & D is Non-Prime!",
+              "clarifier": "Transitive/Non-Key violation -> Highest NF = 1NF ONLY!",
+              "ink": "red",
+              "annotation": "underline"
+            }
+          ],
+          "diagram": {
+            "kind": "code_trace",
+            "title": "Blackboard Key & Closure Trace",
+            "items": [
+              "R(A,B,C,D,E): A->BC, CD->E, B->D, E->A",
+              "A+ = ABCDE  |  E+ = EABCD  (1-Attr Keys)",
+              "BC+ = BCDEA |  CD+ = CDEAB (2-Attr Keys)",
+              "Prime Attrs = {A, B, C, E}  | Non-Prime = {D}",
+              "B -> D fails BCNF AND 3NF (D not Prime!)"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Notice {B,C} is minimal key, so B alone is subset of key -> Partial violation of 2NF too!",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 22
+        },
+        {
+          "slideId": 3,
+          "topicTag": "Tier 2 Decomposition Property PYQ",
+          "examTier": "tier2_net_nic",
+          "title": "Normalization Decomposition PYQ Check",
+          "titleClarifier": "Lossless vs Dependency Preservation — Don't Mix Them Up!",
+          "slideType": "quiz",
+          "narrationText": "Time for a five-second UGC NET and ICAR favorite! Which normal form guarantees BOTH a lossless-join decomposition AND dependency preservation for EVERY possible relational schema? Choose carefully in five seconds! Three, two, one! The answer is Option B: Third Normal Form! BCNF guarantees lossless join, NOT dependency preservation in all cases. That distinction wins free marks in every CS exam!",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "Wait: R1 ⋈ R2 Lossless iff (R1∩R2)->R1 OR (R1∩R2)->R2",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "Every relational schema can ALWAYS be decomposed with BOTH Lossless Join AND Dependency Preservation into:",
+            "options": [
+              "BCNF",
+              "3NF",
+              "4NF",
+              "5NF"
+            ],
+            "correctIndex": 1,
+            "trapNote": "BCNF guarantees Lossless Join only; sometimes you MUST drop BCNF back to 3NF to preserve dependencies!",
+            "countdownSec": 5
+          },
+          "durationSec": 18
+        }
+      ]
+    },
+    {
+      "chapterSlug": "ch_05_sql_joins_tracing",
+      "chapterTitle": "Ch 05: SQL Joins, NULL Logic & Query Tracing",
+      "slides": [
+        {
+          "slideId": 1,
+          "topicTag": "Execution Order & NULL Traps",
+          "examTier": "tier1_icar_ibps",
+          "title": "How SQL Actually Runs Queries (Not Top-to-Bottom!)",
+          "titleClarifier": "FROM runs BEFORE WHERE; SELECT runs near the END!",
+          "slideType": "diagram",
+          "narrationText": "Chapter Five: SQL Mastery and Code Output Tracing, the highest-weightage practical unit in ICAR and IBPS SO! Most beginners assume SQL executes top to bottom starting with SELECT. False! The database engine FIRST executes FROM and JOINs, then WHERE filters single rows, then GROUP BY builds buckets, then HAVING filters those buckets, and ONLY THEN executes SELECT and ORDER BY! That explains why an alias created in SELECT fails inside WHERE, and why aggregates like SUM or COUNT never belong inside WHERE—they only work inside HAVING!",
+          "points": [
+            {
+              "text": "Order: FROM -> WHERE -> GROUP BY -> HAVING -> SELECT -> ORDER BY",
+              "clarifier": "Explains why SELECT column alias fails inside WHERE!",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "FROM -> WHERE -> GROUP BY -> HAVING"
+            },
+            {
+              "text": "WHERE filters single rows  vs  HAVING filters grouped buckets",
+              "clarifier": "Never use COUNT()/AVG() inside WHERE -> Syntax Error",
+              "ink": "green",
+              "annotation": "box"
+            },
+            {
+              "text": "COUNT(*) counts NULLs; COUNT(col) ignores ALL NULLs!",
+              "clarifier": "And NULL = NULL returns UNKNOWN (use IS NULL!)",
+              "ink": "red",
+              "annotation": "underline"
+            }
+          ],
+          "diagram": {
+            "kind": "code_trace",
+            "title": "DDL vs DML Rollback Check",
+            "items": [
+              "DELETE FROM emp WHERE id=5; -- DML: Can ROLLBACK!",
+              "TRUNCATE TABLE emp;         -- DDL: Auto-COMMIT! Fast",
+              "DROP TABLE emp;             -- DDL: Deletes Schema too",
+              "SELECT COUNT(bonus) FROM emp; -- Skips NULL bonus rows!"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "IBPS Favorite: TRUNCATE is DDL -> CANNOT be rolled back in standard SQL!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 21
+        },
+        {
+          "slideId": 2,
+          "topicTag": "Tier 1–3 SQL Join Output & PL/SQL",
+          "examTier": "tier2_net_nic",
+          "title": "SQL Outer Join & Subquery Quiz",
+          "titleClarifier": "ICAR / IBPS SO Frequent Output Trap!",
+          "slideType": "quiz",
+          "narrationText": "Predict the exact SQL behavior in five seconds! Table P has 5 rows (with two NULL join keys) and Table Q has 5 rows matching 3 of P's non-null keys cleanly. What is the minimum guaranteed relationship between row counts of P LEFT OUTER JOIN Q versus P INNER JOIN Q? Five seconds on the clock! Three, two, one! Every matched tuple stays, PLUS unmatched left rows from P stay padded with NULLs. So LEFT OUTER JOIN rows are ALWAYS greater than or equal to INNER JOIN rows — Option A!",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "NULLs NEVER match each other in JOIN ON P.k = Q.k!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "For any two tables P and Q, how do the row counts of P LEFT OUTER JOIN Q and P INNER JOIN Q compare?",
+            "options": [
+              "Rows(Left Outer) >= Rows(Inner) always",
+              "Rows(Left Outer) == Rows(Inner) always",
+              "Rows(Left Outer) < Rows(Inner) when NULLs exist",
+              "Cannot exceed max(|P|, |Q|)"
+            ],
+            "correctIndex": 0,
+            "trapNote": "Left Outer Join preserves every Inner Join row PLUS all unmatched left rows from P (even NULL keys!).",
+            "countdownSec": 5
+          },
+          "durationSec": 18
+        }
+      ]
+    },
+    {
+      "chapterSlug": "ch_06_transactions_acid_serializability",
+      "chapterTitle": "Ch 06: ACID, Precedence Graphs & Concurrency",
+      "slides": [
+        {
+          "slideId": 1,
+          "topicTag": "ACID & Conflict Serializability",
+          "examTier": "tier2_net_nic",
+          "title": "Testing Serializability via Precedence Graph",
+          "titleClarifier": "R-R never conflicts • Draw arrows on RW, WR, WW!",
+          "slideType": "diagram",
+          "narrationText": "Chapter Six: Transaction Management, ACID, and Serializability! First lock in who owns ACID: Recovery Manager guarantees Atomicity and Durability using Undo and Redo logs, while Concurrency Control guarantees Isolation via Locking or Timestamps. Next, how do we test if interleaved transactions form a valid Conflict Serializable schedule? Ignore Read-Read pairs—they NEVER conflict. For every Read-Write, Write-Read, or Write-Write on the SAME item between two different transactions, draw a directed arrow from the earlier transaction to the later one. No cycle in the graph means Conflict Serializable!",
+          "points": [
+            {
+              "text": "Conflict Pairs on SAME item X: R-W, W-R, W-W (Skip R-R!)",
+              "clarifier": "Different transactions T_i != T_j acting on same data item",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "R-W, W-R, W-W"
+            },
+            {
+              "text": "Precedence Graph Acyclic (Zero Cycles) => Conflict Serializable!",
+              "clarifier": "Topological Sort of nodes reveals valid serial order",
+              "ink": "green",
+              "annotation": "box"
+            },
+            {
+              "text": "Conflict Serializable => View Serializable (Converse FALSE via Blind Write!)",
+              "clarifier": "Strict 2PL prevents Cascading Rollbacks + assures Recoverability",
+              "ink": "red",
+              "annotation": "underline"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "ACID & Lock Property Map",
+            "headers": ["Property / Protocol", "Managed By", "Exam Trap!"],
+            "rows": [
+              ["Atomicity & Durability", "Recovery Mgr (WAL)", "Uses Undo + Redo Log"],
+              ["Isolation", "Concurrency Mgr", "2PL gives CS, NOT Deadlock-Free!"],
+              ["Strict 2PL", "Hold X-locks til Commit", "Avoids Cascading Aborts (ACA)"]
+            ],
+            "highlightRow": 1
+          },
+          "sideNotes": [
+            {
+              "text": "2PL DOES NOT prevent Deadlocks (wait-for cycle still possible)!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "doubt": {
+            "question": "If Precedence Graph has a cycle AND the schedule contains NO blind writes, can it still be View Serializable?",
+            "teacherReply": "Never! Without Blind Writes (write without reading), View Equivalence equals Conflict Equivalence."
+          },
+          "durationSec": 21
+        },
+        {
+          "slideId": 2,
+          "topicTag": "Tier 3 GATE Schedule Trace PYQ",
+          "examTier": "tier3_gate",
+          "title": "Schedule Conflict & 2PL Exam Quiz",
+          "titleClarifier": "Don't fall for the classic 2PL Deadlock Myth!",
+          "slideType": "quiz",
+          "narrationText": "Crack this classic GATE and UGC NET conceptual trap in five seconds! Basic Two-Phase Locking guarantees Conflict Serializability. Which statement below is FALSE about Basic 2PL? Read all four choices carefully in five seconds! Three, two, one! Look at Option C: Basic 2PL is NOT deadlock-free! Two transactions acquiring shared locks and trying to upgrade to exclusive locks still deadlock—deadlock-free requires Timestamp Ordering or Wait-Die/Wound-Wait!",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "Growing phase: acquire locks; Shrinking phase: release locks!",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "Which statement about Basic Two-Phase Locking (2PL) protocol is FALSE?",
+            "options": [
+              "Guarantees Conflict Serializability",
+              "Permits all serializable orders? No, restricts concurrency",
+              "Guarantees complete Deadlock Freedom",
+              "Allows cascading rollbacks unless Strict 2PL is used"
+            ],
+            "correctIndex": 2,
+            "trapNote": "Basic 2PL ensures Conflict Serializability, NOT Deadlock Freedom and NOT Cascading-Rollback freedom!",
+            "countdownSec": 5
+          },
+          "durationSec": 18
+        }
+      ]
+    },
+    {
+      "chapterSlug": "ch_07_indexing_and_dba_recovery",
+      "chapterTitle": "Ch 07: B+ Trees & ICAR DBA (Access Control, WAL & Recovery)",
+      "slides": [
+        {
+          "slideId": 1,
+          "topicTag": "B+ Tree Indexing (GATE/NET)",
+          "examTier": "tier2_net_nic",
+          "title": "Why Real DBs Choose B+ Tree Over B-Tree",
+          "titleClarifier": "Higher Fan-Out + Linked Leaf Range Scans = Fewer Disk I/Os!",
+          "slideType": "diagram",
+          "narrationText": "Chapter Seven bridges B-Plus Tree Indexing directly into ICAR Unit Nine: Database Administration, Security, Backup, and Crash Recovery! Why do MySQL InnoDB, PostgreSQL, and Oracle all prefer B-Plus Trees instead of classic B-Trees? Two giant reasons: First, internal nodes in a B-Plus Tree drop record pointers, fitting MORE keys per 4KB disk block—higher fan-out means shorter height and fewer disk reads! Second, every leaf sits linked sequentially in a linked list, making SQL RANGE queries like BETWEEN or ORDER BY blazing fast without re-climbing the tree!",
+          "points": [
+            {
+              "text": "Internal Nodes = Keys + Child Block Pointers ONLY (No Record Ptr)",
+              "clarifier": "Smaller entry size => Larger order p => Shallower Tree!",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "Shallower Tree"
+            },
+            {
+              "text": "Leaf Nodes hold ALL Keys + Linked List Pointer -> Fast Range Scan!",
+              "clarifier": "Ideal for BETWEEN 100 AND 500 queries",
+              "ink": "green",
+              "annotation": "box"
+            },
+            {
+              "text": "B+ Tree Order Formula: p * P_block + (p - 1) * Key <= BlockSize",
+              "clarifier": "GATE numerical favorite — remember (p-1) keys per p pointers!",
+              "ink": "black",
+              "annotation": "underline"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "B-Tree vs B+ Tree Quick Contrast",
+            "headers": ["Feature", "B-Tree", "B+ Tree"],
+            "rows": [
+              ["Record Pointers", "Internal + Leaf nodes", "LEAF Nodes ONLY"],
+              ["Leaf Linked List", "Absent", "Present (Fast Range!)"],
+              ["Height for N keys", "Slightly Taller", "SHALLOWER (Better I/O)"]
+            ],
+            "highlightRow": 2
+          },
+          "sideNotes": [
+            {
+              "text": "Minimum keys in non-root internal node = ceil(p/2) - 1",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 21
+        },
+        {
+          "slideId": 2,
+          "topicTag": "DBA Access Control, Backups & WAL Recovery",
+          "examTier": "tier1_icar_ibps",
+          "title": "ICAR DBA Core: GRANT/REVOKE, WAL & Crash Recovery",
+          "titleClarifier": "Log BEFORE Disk Write • Checkpoints Bound Crash Scan!",
+          "slideType": "diagram",
+          "narrationText": "Now lock down Unit Nine of the ICAR ASRB T-4 syllabus: Database Administration! First, User Access Control splits into Discretionary Access Control using SQL GRANT and REVOKE privileges, versus Mandatory Access Control using security labels like Secret and Confidential. Second, Crash Recovery follows two golden Write-Ahead Logging invariants: Undo Rule says log the OLD before-image to stable storage BEFORE changing data blocks; Redo Rule says flush the COMMIT log record and after-images BEFORE telling the user Commit Succeeded. During crash recovery after a checkpoint: active uncommitted transactions MUST be UNDONE, while committed transactions since checkpoint MUST be REDONE!",
+          "points": [
+            {
+              "text": "DAC (SQL GRANT / REVOKE) vs MAC (Security Clearance Labels)",
+              "clarifier": "WITH GRANT OPTION cascades privileges unless REVOKE CASCADE",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "WAL Rule: Write Log Record -> Stable Disk BEFORE Dirty Data Block!",
+              "clarifier": "Checkpoint flushes dirty buffers & limits recovery scan distance",
+              "ink": "green",
+              "annotation": "highlight",
+              "highlightPhrase": "BEFORE Dirty Data Block"
+            },
+            {
+              "text": "Crash Triage: Active at Crash => UNDO  |  Committed => REDO!",
+              "clarifier": "Cold Backup = DB Offline | Hot Backup = DB Online + Archive Logs",
+              "ink": "red",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "code_trace",
+            "title": "Crash Log Trace (NIELIT / ICAR PYQ)",
+            "items": [
+              "<T1, START>  -> <T1, A, 10->20> -> <T1, COMMIT>",
+              "<CHECKPOINT [T2]>",
+              "<T2, B, 30->40>  (Crash happens before T2 commits!)",
+              "<T3, START> -> <T3, C, 5->9>  (Active at Crash!)",
+              "RECOVERY -> T1: Safe | T2 & T3: UNDO (Uncommitted!)"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "If T4 committed AFTER checkpoint before crash -> REDO T4!",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "doubt": {
+            "question": "Does a Checkpoint stop new transactions or increase recovery time?",
+            "teacherReply": "No! Checkpoints REDUCE recovery time because committed writes prior to checkpoint are already flushed to disk."
+          },
+          "durationSec": 23
+        },
+        {
+          "slideId": 3,
+          "topicTag": "ICAR Unit 9 (+3 / -1) Mock PYQ",
+          "examTier": "tier1_icar_ibps",
+          "title": "ICAR T-4 / NIELIT Crash Recovery PYQ Check",
+          "titleClarifier": "Log-Trace Question: Pick Exact Redo vs Undo!",
+          "slideType": "quiz",
+          "narrationText": "Close Subject One with a real NIELIT and ICAR crash log PYQ! Suppose after the last checkpoint, transaction T1 commits cleanly before a power crash, while transaction T2 started writing column X from 50 to 90 and NEVER committed before the crash. During WAL recovery, what must the DBMS do? Five seconds to answer in the comments! Three, two, one! Committed transactions after a checkpoint go into REDO to persist after-images, while uncommitted active transactions go into UNDO to restore old value 50 — Option A!",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "ARIES 3 Passes: Analysis -> Redo -> Undo!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "After the last <checkpoint>, T1 executed <COMMIT> before crash while T2 was still active (uncommitted). Recovery must:",
+            "options": [
+              "REDO T1 and UNDO T2",
+              "UNDO T1 and REDO T2",
+              "UNDO both T1 and T2",
+              "Skip both since <checkpoint> ran earlier"
+            ],
+            "correctIndex": 0,
+            "trapNote": "Never undo a committed transaction (violates Durability!) — REDO committed T1 and UNDO uncommitted T2.",
+            "countdownSec": 5
+          },
+          "durationSec": 18
+        }
+      ]
+    }
+  ]
+}

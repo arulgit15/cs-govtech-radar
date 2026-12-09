@@ -12,6 +12,7 @@ if str(ROOT) not in sys.path:
 from course_studio.scripts.build_class import (
     generate_manifest_with_gemini_or_fallback,
     load_sources_for_subject,
+    write_full_subject_workbook,
     write_printable_study_notes,
 )
 
@@ -64,3 +65,20 @@ def test_generic_subject_fallback_works_for_any_exam(tmp_path, monkeypatch):
     notes_file = write_printable_study_notes("ssc_cgl", "reasoning", manifest)
     assert notes_file.exists()
     assert "Syllogism" in notes_file.read_text(encoding="utf-8")
+
+
+def test_dbms_dba_7chapter_curriculum_and_workbook():
+    text, files = load_sources_for_subject("icar_it_technical", "02_dbms_dba")
+    assert len(files) >= 1 and "BCNF" in text and "Write-Ahead Logging" in text
+
+    ch1 = generate_manifest_with_gemini_or_fallback("icar_it_technical", "02_dbms_dba", text, "chapter", chapter_index=1)
+    ch7 = generate_manifest_with_gemini_or_fallback("icar_it_technical", "02_dbms_dba", text, "chapter", chapter_index=7)
+    assert ch1["chapterSlug"] == "ch_01_arch_and_keys"
+    assert ch7["chapterSlug"] == "ch_07_indexing_and_dba_recovery"
+    assert any(s.get("examTier") == "tier1_icar_ibps" for s in ch7["slides"])
+    assert any(s.get("quiz") for s in ch7["slides"])
+
+    wb = write_full_subject_workbook("icar_it_technical", "02_dbms_dba")
+    assert wb is not None and wb.exists()
+    wb_text = wb.read_text(encoding="utf-8")
+    assert "Ch 04:" in wb_text and "Ch 07:" in wb_text and "REDO T1 and UNDO T2" in wb_text
