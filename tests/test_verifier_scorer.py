@@ -215,3 +215,9 @@ def test_run_radar_unpacks_third_party_leads_cleanly(monkeypatch):
 
     out = asyncio.run(rr.run_radar(max_orgs=1, max_new_jobs=5))
     assert out == []
+
+
+def test_corrupt_pdf_does_not_crash_extractor():
+    from src.radar.pdf_extractor import extract_pdf_text
+
+    assert extract_pdf_text(b"%PDF-1.4\n\x00corrupt-stream-garbage") == ""

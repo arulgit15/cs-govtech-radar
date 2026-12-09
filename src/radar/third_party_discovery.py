@@ -14,7 +14,7 @@ from bs4 import BeautifulSoup
 import httpx
 
 from src.config import CONFIG_DIR
-from src.radar.scraper import DiscoveredNotice
+from src.radar.scraper import DiscoveredNotice, fetch_portal_notices
 from src.radar.verifier import extract_hostname, is_official_domain, match_seeded_org
 
 logger = logging.getLogger(__name__)
@@ -171,6 +171,13 @@ async def _scan_single_feed(
                         continue
 
         if not official_urls:
+            # Google News / RSS headlines naming a seeded org route directly to its official career portal
+            seeded_match = match_seeded_org("", org_name=title)
+            if seeded_match and is_official_domain(seeded_match.get("careers_url", "")):
+                _, official_notices = await fetch_portal_notices(seeded_match)
+                for off_notice in official_notices[:3]:
+                    verified_results.append((seeded_match, ("", [off_notice])))
+                continue
             logger.debug("Dropped third-party lead without official URL: %s", title[:70])
             continue
 

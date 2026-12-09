@@ -4,14 +4,28 @@
     "source_name": "FreeJobAlert RSS",
     "kind": "rss",
     "url": "https://www.freejobalert.com/feed/",
-    "max_leads": 12
+    "max_leads": 18
   },
   {
     "source_id": "INDGOVTJOBS_ATOM",
     "source_name": "IndGovtJobs Atom Feed",
     "kind": "rss",
     "url": "https://www.indgovtjobs.in/feeds/posts/default",
-    "max_leads": 12
+    "max_leads": 18
+  },
+  {
+    "source_id": "GNEWS_PSU_BANK_IT",
+    "source_name": "Google News CS/IT Bank & PSU Alerts",
+    "kind": "rss",
+    "url": "https://news.google.com/rss/search?q=%28%22IT+Officer%22+OR+%22Computer+Science%22+OR+%22System+Engineer%22+OR+%22Executive+Trainee%22%29+recruitment+2026+OR+2027&hl=en-IN&gl=IN&ceid=IN:en",
+    "max_leads": 15
+  },
+  {
+    "source_id": "GNEWS_GOVT_PROGRAMMER",
+    "source_name": "Google News Programmer/Analyst/Prof Alerts",
+    "kind": "rss",
+    "url": "https://news.google.com/rss/search?q=%28%22Junior+Programmer%22+OR+%22System+Analyst%22+OR+%22Assistant+IT+Manager%22+OR+%22BPSC+TRE%22+OR+%22ICAR+Technical%22%29+notification&hl=en-IN&gl=IN&ceid=IN:en",
+    "max_leads": 15
   },
   {
     "source_id": "PIB_PRESS_RSS",
@@ -33,12 +47,5 @@
     "kind": "html",
     "url": "https://www.sarkariresult.com/latestjob/",
     "max_leads": 10
-  },
-  {
-    "source_id": "NCS_INDIA",
-    "source_name": "National Career Service (NCS)",
-    "kind": "html",
-    "url": "https://www.ncs.gov.in/",
-    "max_leads": 6
   }
 ]

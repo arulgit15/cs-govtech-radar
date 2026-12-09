@@ -92,6 +92,7 @@ def test_three_unique_thumbnail_archetypes_generated(tmp_path):
         assert "width: 1280px; height: 720px;" in thumb_html
         assert "CS GOVTECH RADAR" in thumb_html
         assert "mascot-svg" in thumb_html
+        assert "band-yellow" in thumb_html and "band-red" in thumb_html
         assert "data:image/png;base64," in thumb_html
 
     white_red_html = build_thumbnail_html(_apply_world(variants[0], "WHITE_CRIMSON"), job)

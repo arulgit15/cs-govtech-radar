@@ -58,7 +58,7 @@ async def run_radar(
         existing_sigs = sheets.get_existing_job_signatures()
         existing_ids = sheets.get_existing_job_ids()
 
-    auto_min = int(get_env("AUTO_APPROVE_MIN_SCORE", "75") or "0")
+    auto_min = int(get_env("AUTO_APPROVE_MIN_SCORE", "58") or "0")
     saved_jobs: list[dict] = []
     breaking_count = 0
     sem = asyncio.Semaphore(8)
@@ -75,8 +75,8 @@ async def run_radar(
         # In fast VIP mode, prioritize high-velocity breaking feeds first, then Tier-1 CS portals
         results = list(third_party_leads) + list(portal_results)
     else:
-        # Full sweep: flagship Tier-1 portals first, then third-party leads, then remaining portals
-        results = list(portal_results[:25]) + list(third_party_leads) + list(portal_results[25:])
+        # Full sweep: breaking third-party official leads + flagship portals first, then long-tail portals
+        results = list(third_party_leads) + list(portal_results[:30]) + list(portal_results[30:])
 
     seen_pdf_urls: set[str] = set()
     for org, notice_payload in results:
@@ -202,11 +202,12 @@ async def run_radar(
 
             if sheets:
                 approval_override = None
-                explicit_future_dl = resolve_deadline(job.deadline, job.notification_date) is not None
-                if explicit_future_dl and auto_min > 0 and job.source_confidence_score >= 90:
+                resolved_dl = resolve_deadline(job.deadline, job.notification_date)
+                is_rolling_perm = job.recruitment_type == "Permanent" and (job.deadline or "").lower() in ("rolling", "not disclosed")
+                if (resolved_dl is not None or is_rolling_perm) and auto_min > 0 and job.source_confidence_score >= 85:
                     if opp_score >= auto_min and priority in ("Immediate", "High"):
                         approval_override = "APPROVED_LONG"
-                    elif opp_score >= 70 and priority in ("Standard", "Short_Only"):
+                    elif opp_score >= 52 and priority in ("Standard", "Short_Only"):
                         approval_override = "APPROVED_SHORT"
                 sheets.append_job(job, approval_override=approval_override)
                 if approval_override in ("APPROVED_LONG", "APPROVED_SHORT") and (

@@ -419,18 +419,7 @@ async def run_approved_queue() -> list[dict]:
             return results
 
         # active_slot == "long_only"
-        # Prime evening slot (8 PM IST) reserves space for compounding Evergreen Search Masterclass unless urgent Breaking Permanent alert dropped
-        prefer_evergreen_evening = ist_now.hour >= 19 and not has_breaking_job and ist_now.weekday() != 6
-        if prefer_evergreen_evening and auto_evergreen:
-            eg_res = await _try_produce_evergreen(sheets, "Prime-Time Evergreen Search Long", slot_mode="long_only")
-            if eg_res:
-                return [eg_res]
-
-        if ist_now.weekday() == 6:
-            comp_res = await _try_produce_compilation(sheets, ist_now, slot_mode="long_only")
-            if comp_res:
-                return [comp_res]
-
+        # Live breaking/high-value CS recruitments ALWAYS take top priority over filler essays
         for row_num, job, approval_mode in approved:
             if approval_mode != "APPROVED_LONG":
                 continue
@@ -449,10 +438,11 @@ async def run_approved_queue() -> list[dict]:
             except Exception as exc:
                 logger.error("Skipped Long %s cleanly: %s", job.job_id, exc)
 
-        # Fallback: bundle active jobs into high-CTR Top-N Compilation every 3 days, else Evergreen Search Masterclass
+        # Sunday Weekly Radar or 3-day Active CS Compilation when daily live queue is empty
         comp_res = await _try_produce_compilation(sheets, ist_now, slot_mode="long_only")
         if comp_res:
             return [comp_res]
+
         if auto_evergreen:
             eg_res = await _try_produce_evergreen(sheets, "Staggered Evergreen Long", slot_mode="long_only")
             if eg_res:

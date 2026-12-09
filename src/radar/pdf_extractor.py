@@ -83,23 +83,33 @@ def slice_mixed_pages(page_texts: list[str], max_chars: int = 28000) -> str:
 
 
 def extract_pdf_text(pdf_bytes: bytes, max_pages: int = 60) -> str:
-    """Extract readable text & tables from up to 60 pages and slice mixed-dept PDFs sharply."""
+    """Extract readable text & tables from up to 60 pages and slice mixed-dept PDFs safely."""
     page_blocks: list[str] = []
-    with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
-        for idx, page in enumerate(pdf.pages[:max_pages], start=1):
-            parts: list[str] = []
-            text = (page.extract_text() or "").strip()
-            if text:
-                parts.append(f"--- PAGE {idx} ---\n{text}")
-            tables = page.extract_tables() or []
-            for t_idx, table in enumerate(tables, start=1):
-                rows = [
-                    " | ".join((cell or "").replace("\n", " ").strip() for cell in row)
-                    for row in table
-                    if any(row)
-                ]
-                if rows:
-                    parts.append(f"[TABLE P{idx}.{t_idx}]\n" + "\n".join(rows))
-            page_blocks.append("\n".join(parts) if parts else f"--- PAGE {idx} ---")
+    try:
+        with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+            for idx, page in enumerate(pdf.pages[:max_pages], start=1):
+                parts: list[str] = []
+                try:
+                    text = (page.extract_text() or "").strip()
+                    if text:
+                        parts.append(f"--- PAGE {idx} ---\n{text}")
+                except Exception as exc:
+                    logger.warning("PDF text parse skipped on page %d: %s", idx, exc)
+                try:
+                    tables = page.extract_tables() or []
+                    for t_idx, table in enumerate(tables, start=1):
+                        rows = [
+                            " | ".join((cell or "").replace("\n", " ").strip() for cell in row)
+                            for row in table
+                            if any(row)
+                        ]
+                        if rows:
+                            parts.append(f"[TABLE P{idx}.{t_idx}]\n" + "\n".join(rows))
+                except Exception as exc:
+                    logger.debug("PDF table parse skipped on page %d: %s", idx, exc)
+                page_blocks.append("\n".join(parts) if parts else f"--- PAGE {idx} ---")
+    except Exception as exc:
+        logger.warning("Corrupt/unsupported PDF skipped cleanly: %s", exc)
+        return ""
 
     return slice_mixed_pages(page_blocks, max_chars=28000)

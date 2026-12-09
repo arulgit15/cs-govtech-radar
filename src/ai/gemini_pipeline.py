@@ -338,24 +338,28 @@ Produce a complete VideoPackage JSON from ONLY this verified job object (never i
 SCRIPT, TTS SPEECH, RETENTION & SEO RULES:
 1. Hook in first 5-8 seconds: start mid-action with organization + post + Permanent/Contractual + key degree/No-GATE hook. Zero slow channel intros or "Welcome to...".
 2. WRITE FOR THE EAR (Natural Spoken TTS): Use crisp 8-15 word spoken sentences, natural commas, question marks, and exclamation pauses. Always write "CS GovTech Radar" with spaces (never "CSGovTechRadar"). Never put markdown symbols, emojis, or raw URLs inside `narration`.
-3. RETENTION DEPTH (4.5-6.5 MINUTES): Produce 8-10 rich `long_scenes` (70-100 spoken words each) covering all 17 points deeply:
-   - Cold Hook & Core Opportunity
-   - Organization & Role Impact (why this post matters)
-   - Exact CS/IT Degree Equivalence Matrix (BTech/MCA/BCA/BSc/Diploma clauses)
-   - Experience, Age Limit & Relaxation Rules
-   - Official Pay Scale + City-Wise Realistic In-Hand Salary & Perks Breakdown
-   - Selection Stages, Written Weightage & Cut-Off Context
-   - Subject-Wise CSE/IT Syllabus Focus & 30-Day Preparation Plan
-   - Crucial Dates, Fee, Common Form-Rejection Traps & Apply-vs-Skip Verdict
+3. RETENTION DEPTH (8.0-11.5 MINUTES — Mid-Roll Eligible Notification Walkthrough): Produce 11-13 rich `long_scenes` (100-135 spoken words each) teaching every official clause clearly like a human mentor reading the notification:
+   - Cold Hook & Core Opportunity (Exact org, post, vacancy count, GATE/No-GATE, Fresher eligibility)
+   - Organization & Career Growth Context (Permanent vs Contract stability & career ladder)
+   - Vacancy & Category Split Breakdown (only from verified notice details)
+   - Exact CS/IT Degree Equivalence Matrix (BTech CSE/IT, MCA, MSc CS, BCA, BSc CS, Diploma, Final-Year & percentage rules)
+   - Experience, Age Limit & Category Relaxation Clauses (OBC/SC/ST/EWS rules)
+   - Official Pay Scale + Realistic X/Y/Z City In-Hand Salary, HRA, DA & Perks Math
+   - Selection Stages, Paper Pattern & Weightage Breakdown
+   - Subject-Wise CSE/IT Syllabus Priority Order (DBMS, OS, Networks, Coding)
+   - 30-Day Focused Prep & PYQ Revision Blueprint
+   - Official Application Step-by-Step & Fee Waiver Rules
+   - Common Form-Rejection & Document Verification Traps (OBC-NCL FY date, equivalence letters)
+   - Final Apply-vs-Skip Verdict & Deadlines Recap
 4. NATURAL ENGAGEMENT CTAs:
    - Right after the Degree Matrix scene, ask viewers to Like if their degree qualifies and Comment their degree (1=BTech, 2=MCA, 3=BCA/BSc).
-   - In the final scene, end with a warm Subscribe CTA for the Sunday Weekly CS Recruitment Radar and mention playlists for more No-GATE CS guides.
+   - In the final scene, end with a warm Subscribe CTA for breaking Day-0 CS recruitment alerts + core syllabus marathons.
 5. SHORTS SCROLL-STOPPER (3-4 punchy `short_scenes`, total 25-36s):
-   - Scene 1 MUST stop thumb-scrolling in 1.5 seconds (max 12 spoken words opening directly with target degree + salary/No-GATE benefit, NEVER slow intros or full organization names!). Keep `headline` <= 4 bold words and `highlight_badge` <= 3 words.
+   - Scene 1 MUST stop thumb-scrolling in 1.5 seconds (max 12 spoken words opening directly with target degree + salary/No-GATE/Post count, NEVER slow intros or full organization names!). Keep `headline` <= 4 bold words and `highlight_badge` <= 3 words.
    - Scene 2-3 deliver Vacancy, Degree Filter & Last Date rapidly.
    - Final Short scene tells mobile viewers verbatim to check our channel's latest Long-Form breakdown video (by keyword title) + comment their degree, since Shorts links aren't clickable on mobile.
-6. SEARCH-FIRST SEO & MOBILE THUMBNAILS:
-   - Generate `recommended_title` and 10 `seo_titles` under 65 characters each with the exact searched keyword FIRST (e.g. "NIC Scientist-B CS 2026 | ..."). NEVER start titles with "CS GovTech Radar:".
+6. SEARCH-FIRST HIGH-CTR SEO & EXAM POSTER THUMBNAILS:
+   - Generate `recommended_title` and 10 `seo_titles` under 72 characters each matching high-CTR Indian Govt IT format: `"<Org> Recruitment {cur_year} 🔥 <Post> Computer Science | Complete Eligibility"` or `"<Org> <Post> Notification OUT ({cur_year}) | CS/IT | Selection & Pay"`. NEVER start titles with "CS GovTech Radar:".
    - In `description` and `pinned_comment`, put every URL on its OWN separate line with newline breaks so adjacent words never stick to URLs.
    - Provide `chapters`, 4-5 `hashtags`, `community_post`, and 3 `thumbnail_concepts` using 3 different archetypes from: DEGREE_MATRIX, HERO_STAMP, SPLIT_COMPARISON, CLAUSE_ZOOM, SECTOR_SCENE with ultra-short 2-4 word high-contrast `hero_text`.
 """
@@ -485,7 +489,7 @@ Summarize ONLY these verified active CS/IT notifications (do NOT add or invent a
 
 RULES:
 1. Cold hook in first 5 seconds summarizing total live CS/IT drives, No-GATE options & highlighted degrees.
-2. Produce 7-9 rich `long_scenes` (70-90 spoken words each) with one structured breakdown per top live job + Opening Comparison + Ending Degree Triage & Subscribe CTA. Write crisp 8-15 word spoken TTS sentences; always write "CS GovTech Radar" with spaces.
+2. Produce 10-12 rich `long_scenes` (95-120 spoken words each) with an Opening Opportunity Matrix + 1 dedicated deep walkthrough per top live CS/IT drive (Exact Posts, Degree Rules, Pay & Deadline) + Apply-vs-Skip Priority Order & Subscribe CTA. Write crisp 8-15 word spoken TTS sentences; always write "CS GovTech Radar" with spaces.
 3. Clearly state Permanent vs Contract and exact Last Date for each.
 4. Also produce 3-4 punchy `short_scenes` (25-35s total) opening inside 1.5s with top closing deadlines + Search Channel CTA.
 5. Make `recommended_title` and `seo_titles` <= 65 chars starting with high-CTR searchable keywords (e.g. "Top {min(len(active_jobs), 6)} Active CS Govt Jobs Closing Soon ({today_ist().year})"), NEVER starting with "CS GovTech Radar:".

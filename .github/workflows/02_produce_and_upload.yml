@@ -1,11 +1,7 @@
 name: 02 Produce & Upload Approved Videos
 
 on:
-  schedule:
-    - cron: "41 1 * * *"   # ~07:11 AM IST -> Short #1
-    - cron: "53 5 * * *"   # ~11:23 AM IST -> Long #1 (Live CS Job or Top-5 Compilation)
-    - cron: "59 10 * * *"  # ~04:29 PM IST -> Short #2
-    - cron: "23 14 * * *"  # ~07:53 PM IST -> Long #2 (Evergreen Masterclass / Sunday Radar)
+  # Triggered at exact IST windows by Google Apps Script (07:xx, 11:xx, 16:xx, 20:xx IST) & Breaking alerts
   workflow_dispatch:
     inputs:
       slot_mode:
@@ -84,7 +80,7 @@ jobs:
           TTS_RATE: "+4%"
           DEFAULT_PRIVACY_STATUS: public
           STRICT_AI_ONLY: "true"
-          AUTO_FILL_EVERGREEN: "true"
+          AUTO_FILL_EVERGREEN: "false"
           SLOT_MODE: ${{ inputs.slot_mode || 'auto' }}
           MAX_DAILY_LONG: ${{ inputs.max_daily_long || '2' }}
           MAX_DAILY_SHORT: ${{ inputs.max_daily_short || '2' }}

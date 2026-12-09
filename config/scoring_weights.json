@@ -15,9 +15,9 @@
   },
   "thresholds": {
     "min_source_confidence": 75,
-    "immediate_long": 90,
-    "high_priority_long": 75,
-    "standard_short_roundup": 60,
+    "immediate_long": 88,
+    "high_priority_long": 58,
+    "standard_short_roundup": 50,
     "min_days_for_long_video": 3
   }
 }
