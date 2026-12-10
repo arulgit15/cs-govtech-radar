@@ -99,3 +99,22 @@ def test_captions_srt_and_scheduler_isolation(tmp_path):
     assert first is not None and first["video_id"] == "ICAR-IT-01"
     second = pick_next_class_entry(cat, existing_titles={first["title"].lower()}, uploaded_ids=set())
     assert second is not None and second["video_id"] == "ICAR-IT-02"
+
+
+def test_all_31_icar_catalog_videos_are_deep_16_slides():
+    import json
+    from course_studio.scripts.class_scheduler import load_catalog
+
+    cat = load_catalog()
+    assert len(cat["videos"]) == 31
+    for entry in cat["videos"]:
+        subj = entry["subject"]
+        ch_idx = int(entry["chapter_index"]) - 1
+        curr_path = ROOT / "course_studio" / "curricula" / "icar_it_technical" / subj / "curriculum.json"
+        assert curr_path.exists(), f"Missing curriculum.json for {subj}"
+        chapters = json.loads(curr_path.read_text(encoding="utf-8"))["chapters"]
+        assert ch_idx < len(chapters), f"Missing chapter {ch_idx+1} in {subj}"
+        slides = chapters[ch_idx]["slides"]
+        assert len(slides) == 16, f"{entry['video_id']} has {len(slides)} slides"
+        assert sum(s["durationSec"] for s in slides) >= 900, f"{entry['video_id']} < 15 min"
+        assert sum(1 for s in slides if s.get("quiz")) >= 3

@@ -1,0 +1,2151 @@
+{
+  "examName": "ICAR ASRB T-3 / T-4 (IT Paper-II • 300 Marks)",
+  "subjectName": "Units 8 & 10: Linux, Windows Server & AI",
+  "fps": 30,
+  "chapters": [
+    {
+      "chapterSlug": "ch_01_linux_fhs_chmod",
+      "chapterTitle": "Ch 01: Linux FHS, Users, Permissions & Process Control",
+      "slides": [
+        {
+          "slideId": 1,
+          "topicTag": "Exam Scope & Real-World Hook",
+          "examTier": "foundation",
+          "title": "Why Linux Rules Production Servers (Zero-to-One Hook)",
+          "titleClarifier": "ICAR Paper-II: +3 Correct / -1 Wrong (No Interview!)",
+          "slideType": "concept",
+          "narrationText": "Welcome to Unit Eight, Lecture One of our ICAR ASRB T-3 and T-4 Information Technology Paper-Two series! Remember the selection rule: Paper-Two carries three hundred marks across one hundred technical questions, with plus three for every right answer and minus one for every wrong guess. There is NO personal interview, so every single conceptual mark you protect here directly lifts your final merit rank. Today we master Linux Administration—from the Filesystem Hierarchy Standard and user shadow passwords to octal chmod, umask, and process signals. Think about why almost every bank server, agricultural data portal, and cloud container runs Linux instead of a desktop GUI: because Linux treats every device, socket, and running process as a clean file inside one unified tree, enforcing strict owner-group-other permissions so one compromised web app cannot wipe the entire system.",
+          "points": [
+            {
+              "text": "ICAR Mains Paper-II = 100 Qs | 300 Marks (+3 / -1 Negative!)",
+              "clarifier": "100% Merit Rank from Paper-II — never guess blindly!",
+              "ink": "red",
+              "annotation": "highlight",
+              "highlightPhrase": "300 Marks"
+            },
+            {
+              "text": "Linux Philosophy: Everything is a File in One Root Tree (/)",
+              "clarifier": "Docs, disks (/dev/sda), and live processes (/proc) sit in one tree",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "Strict 3-Tier Access Control (User, Group, Others) + Signals",
+              "clarifier": "Prevents one buggy app from corrupting kernel or neighbor files",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "sideNotes": [
+            {
+              "text": "Ref: Linux FHS 3.0 & POSIX Man Pages",
+              "ink": "blue",
+              "position": "corner"
+            },
+            {
+              "text": "1 wrong guess (-1) eats 1/3 of a correct answer (+3)!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 60
+        },
+        {
+          "slideId": 2,
+          "topicTag": "Linux Boot & Kernel-Shell Split",
+          "examTier": "tier1_icar_ibps",
+          "title": "Kernel Space vs User Space & Multi-User Isolation",
+          "titleClarifier": "Why Root (UID 0) Is Separate From Normal Users (UID >= 1000)",
+          "slideType": "diagram",
+          "narrationText": "Before memorizing directory names, lock in the big picture of how Linux separates hardware control from your terminal commands. At the bottom sits hardware, managed directly by the Linux Kernel—handling CPU scheduling, virtual memory, device drivers, and permission checks. Above the kernel sits User Space, where your Shell—such as Bash—acts as a command interpreter, translating typed commands like ls or chmod into kernel system calls such as open, stat, and execve. Every user receives a numeric User ID or UID. The superuser root always holds UID zero and bypasses normal permission checks, system daemons usually occupy UIDs one through nine hundred ninety-nine, and regular human accounts start at UID one thousand on modern distributions. Examiners love testing whether you know where user accounts live versus where encrypted password hashes are hidden.",
+          "points": [
+            {
+              "text": "Kernel = Hardware, Syscalls, Process & VFS Permission Checks",
+              "clarifier": "Runs in privileged Ring 0; user apps cannot touch hardware directly",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "Kernel"
+            },
+            {
+              "text": "Shell (Bash) = User-space interpreter calling Kernel Syscalls",
+              "clarifier": "Translates 'ls -l' or 'chmod 755' into POSIX system calls",
+              "ink": "black",
+              "annotation": "none"
+            },
+            {
+              "text": "UID 0 = root (Superuser) | UID >= 1000 = Regular Human Users",
+              "clarifier": "System service accounts occupy UIDs 1 to 999",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "layers",
+            "title": "Linux Privilege & Execution Stack",
+            "ink": "blue",
+            "items": [
+              "User Apps & Utilities (grep, ps, python3, nginx)",
+              "Shell Interpreter (/bin/bash -> parses & forks commands)",
+              "Linux Kernel (Syscalls, Scheduler, VFS, Network Stack)",
+              "Hardware Layer (CPU, RAM, NVMe Disk, NIC)"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Exam Trap: Shell is a User-Space program, NOT part of Kernel!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 62
+        },
+        {
+          "slideId": 3,
+          "topicTag": "Filesystem Hierarchy Standard (FHS)",
+          "examTier": "tier1_icar_ibps",
+          "title": "Linux FHS: /bin, /etc, /var, /usr, /home, /tmp & /proc",
+          "titleClarifier": "High-Frequency ICAR Match-the-Following Table",
+          "slideType": "diagram",
+          "narrationText": "Now open a fresh page and draw the Linux Filesystem Hierarchy Standard table—this is a guaranteed three-mark match-the-following favorite in ICAR and NIELIT papers. Every path begins at forward slash, the root directory. Slash bin holds essential user command binaries needed even in single-user recovery mode, like ls and cp. Slash etc holds host-specific system configuration files—never binaries—such as passwd, shadow, and fstab. Slash var holds variable data that grows while the system runs: logs under var log, mail spools, and print queues. Slash usr contains shareable read-only user applications and libraries. Slash home stores personal directories for normal users, whereas root's own home is slash root. Slash tmp is world-writable temporary scratch space cleared on reboot. Finally, slash proc is NOT on disk at all—it is a virtual in-memory filesystem exposing live kernel and process statistics.",
+          "points": [
+            {
+              "text": "/etc = System Config Files ONLY | /var = Logs, Spools, Variable Data",
+              "clarifier": "Think 'etc' = editable text config; 'var' = varying runtime logs",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "/etc = System Config"
+            },
+            {
+              "text": "/proc = Virtual RAM Filesystem (Live Kernel & PID stats)",
+              "clarifier": "Zero disk bytes! /proc/cpuinfo & /proc/meminfo generated on-the-fly",
+              "ink": "red",
+              "annotation": "underline"
+            },
+            {
+              "text": "/tmp = World-writable (1777 Sticky Bit) | /home = User workspaces",
+              "clarifier": "Sticky bit stops User A from deleting User B's /tmp files",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "Linux FHS 3.0 Quick Reference",
+            "headers": ["Directory", "Purpose (FHS)", "Exam Example"],
+            "rows": [
+              ["/bin & /sbin", "Essential user & admin binaries", "ls, cp, mount, fsck"],
+              ["/etc", "Static system config files", "/etc/passwd, /etc/fstab"],
+              ["/var", "Logs, caches, spool files", "/var/log/syslog"],
+              ["/usr", "Read-only apps & libraries", "/usr/bin/python3"],
+              ["/proc", "Virtual kernel/process info", "/proc/cpuinfo, /proc/1"]
+            ],
+            "highlightRow": 4
+          },
+          "sideNotes": [
+            {
+              "text": "Sticky Bit on /tmp = octal 1777 (drwxrwxrwt)",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 66
+        },
+        {
+          "slideId": 4,
+          "topicTag": "User & Group Management",
+          "examTier": "tier1_icar_ibps",
+          "title": "useradd, usermod & /etc/passwd vs /etc/shadow",
+          "titleClarifier": "Why Everyone Can Read /etc/passwd But Only Root Reads /etc/shadow",
+          "slideType": "diagram",
+          "narrationText": "Let us inspect how Linux stores user accounts and why password security relies on two separate files. When an administrator runs useradd -m -s /bin/bash ananya, Linux creates a user named ananya, builds her home directory with dash m, and assigns Bash as her login shell with dash s. Later, to add ananya to the sudo or docker secondary group without removing her existing groups, you MUST use usermod -aG docker ananya—forgetting the dash a flag overwrites all secondary groups, which is a classic admin blunder! Now look at the two account files. Slash etc slash passwd is world-readable so commands like ls can map UID numbers to usernames, and its second field simply shows an x placeholder. The actual salted password hash and password expiry rules sit inside slash etc slash shadow, readable ONLY by root.",
+          "points": [
+            {
+              "text": "useradd -m -s /bin/bash user -> Create user + home dir + shell",
+              "clarifier": "userdel -r removes both user account AND home directory",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "usermod -aG group user -> Append secondary group (-a is vital!)",
+              "clarifier": "Without -a, -G replaces all existing supplementary groups!",
+              "ink": "red",
+              "annotation": "highlight",
+              "highlightPhrase": "-aG"
+            },
+            {
+              "text": "/etc/passwd (World-Readable, 'x') vs /etc/shadow (Root-Only Hash)",
+              "clarifier": "Group definitions live in /etc/group (and /etc/gshadow)",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "code_trace",
+            "title": "7-Field /etc/passwd vs /etc/shadow Format",
+            "items": [
+              "/etc/passwd -> ananya:x:1001:1001:Ananya:/home/ananya:/bin/bash",
+              "   Fields:   user : x : UID : GID : GECOS : Home : LoginShell",
+              "/etc/shadow -> ananya:$6$salt$hash...:19800:0:99999:7:::",
+              "   Permissions: /etc/passwd = 644 (-rw-r--r--) | /etc/shadow = 000/640"
+            ]
+          },
+          "doubt": {
+            "question": "If /etc/passwd has 644 permissions, can any user steal password hashes from it?",
+            "teacherReply": "No! Modern Linux puts 'x' in /etc/passwd and hides real salted hashes in /etc/shadow (root-only)."
+          },
+          "sideNotes": [
+            {
+              "text": "644 on /etc/passwd | 000 or 640 on /etc/shadow!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 64
+        },
+        {
+          "slideId": 5,
+          "topicTag": "File Permission Bits (r, w, x)",
+          "examTier": "foundation",
+          "title": "Octal Permission Math: r=4, w=2, x=1 & ls -l Decoding",
+          "titleClarifier": "File vs Directory Meaning of r, w, and x (Huge Exam Trap!)",
+          "slideType": "concept",
+          "narrationText": "Every Linux file or directory carries ten characters in the first column of ls -l. Character one tells the type: dash for a regular file, d for a directory, and l for a symbolic link. The remaining nine characters split into three triplets of three bits each: Owner or User, Group, and Others. Each triplet has read worth four, write worth two, and execute worth one—summed to one octal digit from zero to seven. So rwx equals four plus two plus one equals seven; r-x equals four plus zero plus one equals five; and r-- equals four. Here is the subtle exam trap: for a DIRECTORY, read lets you list filenames, write lets you create or delete files inside it, and execute lets you cd into or traverse that directory. Without x on a directory, even read permission cannot access file contents!",
+          "points": [
+            {
+              "text": "Weights: r = 4 (Read) | w = 2 (Write) | x = 1 (Execute) -> Max = 7",
+              "clarifier": "10-char ls -l: [type][u: rwx][g: rwx][o: rwx], e.g. -rwxr-xr-- = 754",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "r = 4 (Read) | w = 2 (Write) | x = 1"
+            },
+            {
+              "text": "On a Directory: r = list names | w = add/delete entries | x = cd/traverse",
+              "clarifier": "To delete a file, you need 'w' on its PARENT directory, not the file!",
+              "ink": "red",
+              "annotation": "underline"
+            },
+            {
+              "text": "First Char Types: '-' Regular File | 'd' Directory | 'l' Symlink",
+              "clarifier": "Bonus: 'c' = char device (/dev/null), 'b' = block device (/dev/sda)",
+              "ink": "black",
+              "annotation": "none"
+            }
+          ],
+          "sideNotes": [
+            {
+              "text": "Trick: 4+2+1 = 7. Remember binary: 100=4, 010=2, 001=1!",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 62
+        },
+        {
+          "slideId": 6,
+          "topicTag": "chmod & chown Mastery",
+          "examTier": "tier1_icar_ibps",
+          "title": "chmod (Octal & Symbolic) vs chown Ownership Transfer",
+          "titleClarifier": "chmod 755 for Scripts/Dirs • chmod 644 for Configs/Data",
+          "slideType": "diagram",
+          "narrationText": "Once you know the four-two-one weights, chmod becomes effortless. You can invoke chmod in two styles: absolute octal mode or symbolic mode. In octal mode, chmod 755 deploy.sh gives the owner full rwx seven, and gives both group and others r-x five—standard for executable scripts and directories. Meanwhile, chmod 644 index.html gives the owner rw- six and everyone else read-only four—standard for regular data files. In symbolic mode, u means user, g means group, o means others, and a means all; plus adds permission, minus removes it, and equals sets it exact. For example, chmod u+x,go-w script.sh adds execute for owner and strips write from group and others. Finally, chmod changes permissions, whereas chown changes ownership—such as chown www-data:www-data /var/www—and only root can give away file ownership.",
+          "points": [
+            {
+              "text": "chmod 755 (rwxr-xr-x) = Scripts & Dirs | chmod 644 (rw-r--r--) = Files",
+              "clarifier": "Private SSH keys require chmod 600 (rw-------) or SSH rejects them!",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "chmod 755"
+            },
+            {
+              "text": "Symbolic Mode: chmod u+x,g-w,o=r file (u=user, g=group, o=other, a=all)",
+              "clarifier": "Only updates specified bits without touching unspecified triplets",
+              "ink": "black",
+              "annotation": "none"
+            },
+            {
+              "text": "chown user:group file (Change Owner/Group) | chgrp group file",
+              "clarifier": "Add -R flag (chown -R / chmod -R) to apply recursively to folders",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "Common Production chmod Presets",
+            "headers": ["Octal", "Symbolic", "Use Case"],
+            "rows": [
+              ["755", "rwxr-xr-x", "Executables, scripts, public dirs"],
+              ["644", "rw-r--r--", "Config files, HTML, regular docs"],
+              ["600", "rw-------", "Private SSH keys (~/.ssh/id_rsa)"],
+              ["700", "rwx------", "Private user home / secret folder"]
+            ],
+            "highlightRow": 0
+          },
+          "sideNotes": [
+            {
+              "text": "Only root can run chown to transfer file to another user!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 62
+        },
+        {
+          "slideId": 7,
+          "topicTag": "umask Default Masking",
+          "examTier": "tier2_gate_net",
+          "title": "How umask Computes Default Permissions on New Files & Dirs",
+          "titleClarifier": "Base 666 for Files vs Base 777 for Directories — Subtracting Bitwise!",
+          "slideType": "concept",
+          "narrationText": "Here is one of the highest-yield numerical questions in Linux administration: umask, or user file-creation mode mask. When you touch a brand-new file or run mkdir on a new folder, Linux does NOT start from seven-seven-seven for both. For security, new regular files NEVER receive execute bits by default, so their base permission is six-six-six. New directories DO need execute to be entered, so their base permission is seven-seven-seven. The umask value specifies which permission bits to MASK OUT—meaning remove. On most Linux systems, default umask is zero-two-two. Subtracting bitwise: for a directory, seven-seven-seven minus zero-two-two yields seven-five-five. For a file, six-six-six minus zero-two-two yields six-four-four. Beware the odd-digit trap: if umask has an odd digit like zero-two-seven on a file, use bitwise AND NOT instead of naive decimal subtraction!",
+          "points": [
+            {
+              "text": "Base Permissions: New Directory = 777 | New Regular File = 666",
+              "clarifier": "Linux never grants 'x' to newly created regular files automatically",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "Directory = 777 | New Regular File = 666"
+            },
+            {
+              "text": "Formula: Effective = Base & (~umask)  [Bitwise Mask Removal]",
+              "clarifier": "For even umask digits (e.g. 022): simple subtraction works!",
+              "ink": "black",
+              "annotation": "box"
+            },
+            {
+              "text": "Odd-Digit Trap: File (666) with umask 027 -> 640 (NOT 639!)",
+              "clarifier": "6 (rw-) & ~7 (---) = 0; never borrow across octal columns!",
+              "ink": "red",
+              "annotation": "underline"
+            }
+          ],
+          "sideNotes": [
+            {
+              "text": "Standard umask 022 -> Dir 755, File 644. Strict 077 -> Dir 700, File 600.",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 62
+        },
+        {
+          "slideId": 8,
+          "topicTag": "Special Permissions (SUID, SGID, Sticky)",
+          "examTier": "tier2_gate_net",
+          "title": "Special Bits: SUID (4), SGID (2) & Sticky Bit (1)",
+          "titleClarifier": "Why /usr/bin/passwd Runs as Root & /tmp Protects Neighbors",
+          "slideType": "diagram",
+          "narrationText": "Sometimes three octal digits are not enough—Linux adds a fourth leading octal digit for special permissions: SetUID worth four, SetGID worth two, and Sticky Bit worth one. SetUID on an executable like slash usr slash bin slash passwd lets a normal user run that program temporarily with the file owner's privileges—which is root—so they can update their own hash in slash etc slash shadow safely. In ls -l, SUID replaces the owner's x with a lowercase s, giving rws. SetGID on a directory forces new files created inside to inherit the directory's group—great for shared team folders. Finally, Sticky Bit on a shared directory like slash tmp shows a lowercase t at the end of others, meaning everyone can create files there, but only the file owner or root can delete or rename their own files.",
+          "points": [
+            {
+              "text": "SUID (4000, u+s) -> Executable runs with Owner's EUID (e.g. passwd)",
+              "clarifier": "Shows 's' in owner x slot (-rwsr-xr-x). Capital 'S' if x is missing!",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "SUID (4000"
+            },
+            {
+              "text": "SGID (2000, g+s) -> Files in dir inherit parent directory's Group",
+              "clarifier": "Shows 's' in group x slot (drwxr-sr-x)",
+              "ink": "black",
+              "annotation": "none"
+            },
+            {
+              "text": "Sticky Bit (1000, +t) -> Shared dir (/tmp): only owner/root can delete",
+              "clarifier": "Shows 't' in others x slot (drwxrwxrwt = 1777)",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "4th Octal Digit Special Permissions",
+            "headers": ["Octal", "Name", "ls -l Flag", "Classic Example"],
+            "rows": [
+              ["4xxx", "SUID", "rws (owner)", "/usr/bin/passwd (4755)"],
+              ["2xxx", "SGID", "rws (group)", "/shared/team (2775)"],
+              ["1xxx", "Sticky", "rwt (others)", "/tmp (1777)"]
+            ],
+            "highlightRow": 2
+          },
+          "sideNotes": [
+            {
+              "text": "Trick: 4=SUID, 2=SGID, 1=Sticky -> same 4-2-1 weights!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 60
+        },
+        {
+          "slideId": 9,
+          "topicTag": "Process Monitoring (ps & top)",
+          "examTier": "tier1_icar_ibps",
+          "title": "Process Inspection: ps aux, top & Zombie (Z) vs Orphan States",
+          "titleClarifier": "Reading PID, PPID, %CPU, STAT (R, S, D, Z, T) in Seconds",
+          "slideType": "diagram",
+          "narrationText": "Let us shift from files to live running processes. Every running program gets a unique Process ID or PID and a Parent PID or PPID, starting from PID one—systemd—which is the ancestor of all user-space processes. Running ps aux shows a static snapshot of all processes, whereas top gives a real-time dynamic dashboard of CPU, memory, and load averages. Look closely at the STAT column: R means Running or Runnable, S means Interruptible Sleep waiting for I/O, D means Uninterruptible Sleep—often disk I/O that ignores signals—T means Stopped via Ctrl+Z, and Z means Zombie! A Zombie process has already finished execution and freed its memory, but its entry remains in the process table because its parent has not yet called wait to read its exit code. Contrast that with an Orphan process, which is still alive after its parent died and gets adopted by PID one.",
+          "points": [
+            {
+              "text": "ps aux (Static Snapshot) vs top / htop (Live CPU/RAM Monitor)",
+              "clarifier": "ps -ef shows PID & PPID columns clearly for parent-child tracing",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "Zombie (Z) = Dead child waiting for parent's wait() to reap exit status",
+              "clarifier": "Cannot kill a Zombie with kill -9; must signal/reap its parent!",
+              "ink": "red",
+              "annotation": "highlight",
+              "highlightPhrase": "Zombie (Z)"
+            },
+            {
+              "text": "Orphan = Running child whose parent died -> Adopted by PID 1 (init/systemd)",
+              "clarifier": "Also know: R=Running, S=Sleep, D=Disk-Wait, T=Stopped",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "flowchart",
+            "title": "Zombie vs Orphan Process Lifecycle",
+            "ink": "blue",
+            "items": [
+              "Parent forks() -> Child PID 402 runs",
+              "Case A (Child exits first, parent ignores wait) -> Child becomes ZOMBIE (Z)",
+              "Case B (Parent dies first, child still runs) -> Child becomes ORPHAN -> Adopted by PID 1",
+              "Reaping: Parent calls wait() -> Kernel frees Child's PCB slot"
+            ]
+          },
+          "doubt": {
+            "question": "If a process is in Zombie (Z) state, why doesn't kill -9 remove it?",
+            "teacherReply": "Because it is already dead! A Zombie has no running code—only its exit entry waits for the parent."
+          },
+          "sideNotes": [
+            {
+              "text": "PID 1 = systemd (or init). Load avg = 1m, 5m, 15m!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 64
+        },
+        {
+          "slideId": 10,
+          "topicTag": "Signals & kill -9 vs kill -15",
+          "examTier": "tier1_icar_ibps",
+          "title": "Linux Signals: SIGTERM (15) vs SIGKILL (9) vs SIGHUP (1)",
+          "titleClarifier": "Why Good Admins Always Try kill -15 Before kill -9",
+          "slideType": "diagram",
+          "narrationText": "The kill command is slightly misnamed—it actually sends a software signal to a PID. By default, running kill PID without any flag sends signal fifteen, SIGTERM. SIGTERM is a polite request asking the process to save open buffers, close database sockets, and shut down cleanly; a process CAN catch or ignore SIGTERM. If a frozen app refuses to exit, you escalate to kill -9 PID, which sends SIGKILL. SIGKILL is handled directly by the kernel: it CANNOT be caught, blocked, or ignored by any application, terminating the process immediately—at the cost of leaving temporary lock files or unflushed caches behind. Two other signals appear in exams: signal one, SIGHUP, tells daemons like Nginx to reload their config file without dropping connections, and signal two, SIGINT, is what Ctrl+C sends from your keyboard.",
+          "points": [
+            {
+              "text": "kill PID = SIGTERM (15) -> Graceful shutdown (Can be caught/ignored)",
+              "clarifier": "Always try SIGTERM first so DBs & files flush cleanly!",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "kill -9 PID = SIGKILL (9) -> Kernel-enforced instant kill (Uncatchable!)",
+              "clarifier": "Neither SIGKILL (9) nor SIGSTOP (19) can be caught or ignored",
+              "ink": "red",
+              "annotation": "highlight",
+              "highlightPhrase": "SIGKILL (9)"
+            },
+            {
+              "text": "SIGHUP (1) = Reload daemon config | SIGINT (2) = Ctrl+C interrupt",
+              "clarifier": "killall <name> or pkill <pattern> targets processes by name",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "Essential POSIX Signals",
+            "headers": ["Signal", "Number", "Catchable?", "Effect"],
+            "rows": [
+              ["SIGHUP", "1", "Yes", "Hangup / Reload daemon config"],
+              ["SIGINT", "2", "Yes", "Keyboard Ctrl+C interrupt"],
+              ["SIGKILL", "9", "NO (Kernel)", "Forced immediate termination"],
+              ["SIGTERM", "15 (Default)", "Yes", "Polite graceful termination"]
+            ],
+            "highlightRow": 2
+          },
+          "sideNotes": [
+            {
+              "text": "Default signal of 'kill PID' is 15 (SIGTERM), NOT 9!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 60
+        },
+        {
+          "slideId": 11,
+          "topicTag": "systemd Service Management",
+          "examTier": "tier1_icar_ibps",
+          "title": "systemd (PID 1): systemctl & journalctl Essentials",
+          "titleClarifier": "start vs enable (Runtime vs Boot Persistence)",
+          "slideType": "diagram",
+          "narrationText": "Modern enterprise Linux distributions—Ubuntu, RHEL, Debian, Rocky—use systemd as PID one to boot the system in parallel and manage background services called units. Notice the crucial exam distinction between start and enable. Running systemctl start nginx launches the web server right now in the current session, but if the server reboots tonight, nginx will stay off unless it is enabled. Running systemctl enable nginx creates a symlink so nginx starts automatically on every future boot, without starting it right now. To do both at once, combine them: systemctl enable --now nginx. Unit configuration files live in slash etc slash systemd slash system for local overrides, while vendor defaults live in slash lib slash systemd slash system. To inspect service logs, admins use journalctl -u nginx instead of hunting scattered text logs.",
+          "points": [
+            {
+              "text": "systemctl start/stop/restart <svc> -> Affects CURRENT runtime only",
+              "clarifier": "systemctl reload <svc> refreshes config without dropping active clients",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "systemctl enable/disable <svc> -> Controls BOOT auto-start symlink",
+              "clarifier": "Combine both in one shot: systemctl enable --now nginx",
+              "ink": "red",
+              "annotation": "highlight",
+              "highlightPhrase": "enable --now"
+            },
+            {
+              "text": "journalctl -u <svc> -f -> Live binary log stream from systemd-journald",
+              "clarifier": "Unit types: .service (daemons), .socket, .timer (cron alt), .target",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "code_trace",
+            "title": "systemd Admin Workflow",
+            "items": [
+              "1. sudo systemctl status sshd       # Check active/enabled state",
+              "2. sudo systemctl enable --now sshd # Start NOW + persist on boot",
+              "3. sudo systemctl reload nginx      # Apply config without downtime",
+              "4. sudo journalctl -u nginx -n 50   # View last 50 log lines"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "systemd replaced older SysVinit (/etc/init.d) scripts!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 60
+        },
+        {
+          "slideId": 12,
+          "topicTag": "Worked Numerical Trace",
+          "examTier": "tier2_gate_net",
+          "title": "Worked Trace: umask + chmod + ls -l Permission Audit",
+          "titleClarifier": "Step-by-Step Octal & Bitwise Verification",
+          "slideType": "diagram",
+          "narrationText": "Let us solve a complete multi-step permission numerical exactly the way ICAR Paper-Two frames it. Problem: User Ravi has umask set to zero-two-seven. He runs mkdir project and touch project/notes.txt, then runs chmod u+x,g-r,o+r project/notes.txt. What are the final octal permissions of project and notes.txt? Step one: for directory project, base is seven-seven-seven. Masking out zero-two-seven removes nothing from owner, w from group, and all rwx from others—giving seven-five-zero, or drwxr-x---. Step two: for regular file notes.txt, base is six-six-six. Bitwise AND NOT with zero-two-seven gives six for owner, four for group, and zero for others—starting at six-four-zero, or -rw-r-----. Step three: apply chmod u+x,g-r,o+r. Owner rw- gains x becoming rwx seven. Group r-- loses r becoming --- zero. Others --- gains r becoming r-- four. Final answer: project is seven-five-zero and notes.txt is seven-zero-four!",
+          "points": [
+            {
+              "text": "Step 1 (Dir 'project'): 777 & ~(027) -> 750 (drwxr-x---)",
+              "clarifier": "Owner=rwx(7), Group=r-x(5), Others=---(0)",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "Step 2 (File 'notes.txt'): 666 & ~(027) -> 640 (-rw-r-----)",
+              "clarifier": "Note: 666 - 027 naive subtraction would fail; bitwise gives 640!",
+              "ink": "black",
+              "annotation": "highlight",
+              "highlightPhrase": "640"
+            },
+            {
+              "text": "Step 3 (chmod u+x,g-r,o+r): rw-r----- -> rwx---r-- = 704!",
+              "clarifier": "u: 6+1=7 | g: 4-4=0 | o: 0+4=4 -> Final Answer = 704",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "code_trace",
+            "title": "Bitwise Permission Trace (umask 027)",
+            "items": [
+              "$ umask 027                  # Mask: 000 010 111",
+              "$ mkdir project              # 777 (111 111 111) & ~(027) = 750",
+              "$ touch project/notes.txt    # 666 (110 110 110) & ~(027) = 640",
+              "$ chmod u+x,g-r,o+r notes.txt",
+              "  -> u: rw-(6)+x(1)=7 | g: r--(4)-r(4)=0 | o: ---(0)+r(4)=4 => 704"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Always convert to rwx triplets if umask has odd digits!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 66
+        },
+        {
+          "slideId": 13,
+          "topicTag": "ICAR Pattern (+3/-1) Drill #1",
+          "examTier": "tier1_icar_ibps",
+          "title": "Practice Drill #1: FHS Virtual & Config Directories",
+          "titleClarifier": "ICAR Pattern (+3 / -1) — Read Every Word Carefully!",
+          "slideType": "quiz",
+          "narrationText": "Time for your first five-second ICAR Paper-Two timed drill! Read carefully: Which Linux directory is a virtual, in-memory filesystem that exposes live kernel parameters and running process information without occupying physical disk blocks? Option A: slash var. Option B: slash etc. Option C: slash proc. Option D: slash usr. Your five-second timer starts now—think fast and avoid the negative-one trap! Five, four, three, two, one! Lock in Option C: slash proc! Remember the distinction: slash var holds growing runtime log and spool files on disk, slash etc holds static text configuration files like passwd and fstab on disk, and slash usr holds installed read-only user applications. Only slash proc—along with slash sys—is a kernel-generated virtual filesystem residing purely in RAM.",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "Virtual RAM FS: /proc & /sys. Disk-backed: /etc, /var, /usr.",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "Which Linux directory is a virtual in-memory filesystem exposing live kernel and process statistics without consuming disk blocks?",
+            "options": [
+              "/var",
+              "/etc",
+              "/proc",
+              "/usr"
+            ],
+            "correctIndex": 2,
+            "trapNote": "/var (logs) and /etc (configs) live on disk; /proc is a virtual procfs generated dynamically in RAM by the Linux kernel.",
+            "countdownSec": 5
+          },
+          "durationSec": 48
+        },
+        {
+          "slideId": 14,
+          "topicTag": "ICAR Pattern (+3/-1) Drill #2",
+          "examTier": "tier2_gate_net",
+          "title": "Practice Drill #2: umask Calculation on New Regular File",
+          "titleClarifier": "ICAR Pattern (+3 / -1) — Watch Out for File Base 666!",
+          "slideType": "quiz",
+          "narrationText": "Second timed drill—watch out for the classic base-permission trap! Question: If a Linux user's umask is set to zero-two-two, what default octal permission is assigned when creating a new regular text file using touch report.txt? Option A: seven-five-five. Option B: six-four-four. Option C: seven-seven-seven. Option D: six-six-six. Five seconds on the clock—begin! Five, four, three, two, one! The correct answer is Option B: six-four-four! Why is Option A seven-five-five a classic minus-one trap? Because seven-five-five applies to a new DIRECTORY whose base is seven-seven-seven! A new regular file created by touch or open starts from base six-six-six because Linux never grants execute permission automatically, and six-six-six minus zero-two-two gives six-four-four, or rw-r--r--.",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "Dir base = 777 -> 755. File base = 666 -> 644!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "With umask set to 022, what default octal permission does a newly created regular file (touch report.txt) receive?",
+            "options": [
+              "755",
+              "644",
+              "777",
+              "666"
+            ],
+            "correctIndex": 1,
+            "trapNote": "755 is for new directories (base 777 - 022). New regular files start at base 666, so 666 & ~022 = 644 (rw-r--r--).",
+            "countdownSec": 5
+          },
+          "durationSec": 50
+        },
+        {
+          "slideId": 15,
+          "topicTag": "ICAR Pattern (+3/-1) Drill #3",
+          "examTier": "tier1_icar_ibps",
+          "title": "Practice Drill #3: Signals & Uncatchable Process Termination",
+          "titleClarifier": "ICAR Pattern (+3 / -1) — Polite vs Forced Kill",
+          "slideType": "quiz",
+          "narrationText": "Third timed drill—testing signals and process termination! Question: Which POSIX signal sent by the kill command CANNOT be caught, blocked, or ignored by any user-space application, forcing immediate termination by the Linux kernel? Option A: SIGTERM (fifteen). Option B: SIGHUP (one). Option C: SIGINT (two). Option D: SIGKILL (nine). Five seconds—go! Five, four, three, two, one! Option D: SIGKILL, signal number nine! Remember: SIGTERM fifteen is the default signal of kill PID and CAN be trapped by an app to perform graceful cleanup. SIGHUP one reloads daemon configs, and SIGINT two is Ctrl+C—both are catchable. Only SIGKILL nine—along with SIGSTOP nineteen—is intercepted directly by the kernel and cannot be ignored.",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "kill PID = 15 (SIGTERM, catchable). kill -9 PID = 9 (SIGKILL, uncatchable).",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "Which signal CANNOT be caught, blocked, or ignored by a running process, forcing immediate kernel termination?",
+            "options": [
+              "SIGTERM (15)",
+              "SIGHUP (1)",
+              "SIGINT (2)",
+              "SIGKILL (9)"
+            ],
+            "correctIndex": 3,
+            "trapNote": "SIGTERM (15) is the default for `kill PID` and is catchable for cleanup; SIGKILL (9) goes straight to the kernel and cannot be caught.",
+            "countdownSec": 5
+          },
+          "durationSec": 50
+        },
+        {
+          "slideId": 16,
+          "topicTag": "Ch 01 Cheat Sheet & Homework",
+          "examTier": "foundation",
+          "title": "1-Page Revision Sheet + Homework Question",
+          "titleClarifier": "Comment Your Answer Below & Subscribe for Lecture 2!",
+          "slideType": "summary",
+          "narrationText": "Before you close your notebook, snapshot this one-page Chapter One revision sheet! One: FHS—slash etc holds static configs, slash var holds growing logs, slash tmp holds sticky-bit scratch files, and slash proc is virtual RAM. Two: Accounts—slash etc slash passwd is world-readable with x placeholders, while slash etc slash shadow holds root-only salted hashes; always use usermod dash aG to append secondary groups. Three: Permissions—r is four, w is two, x is one; directories start at seven-seven-seven and files at six-six-six before subtracting umask; special bits are SUID four, SGID two, Sticky one. Four: Processes—Zombies are dead children awaiting parent wait, kill defaults to SIGTERM fifteen, kill minus nine is uncatchable SIGKILL, and systemctl enable --now handles boot plus runtime. Now your homework: if umask is zero-zero-two, what octal permission does a new file get? Drop your answer in the comments, and see you in Lecture Two for Bash, Cron, and Windows Active Directory!",
+          "points": [
+            {
+              "text": "FHS: /etc (config), /var (logs), /proc (RAM) | /etc/shadow = root-only hash",
+              "clarifier": "Always use usermod -aG (not -G alone) to keep existing groups",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "/etc/shadow"
+            },
+            {
+              "text": "r=4, w=2, x=1 | Dir base=777, File base=666 | SUID=4, SGID=2, Sticky=1",
+              "clarifier": "kill = SIGTERM (15, polite) | kill -9 = SIGKILL (9, uncatchable)",
+              "ink": "green",
+              "annotation": "box"
+            },
+            {
+              "text": "HOMEWORK: With umask 002, what octal permission does a new regular file get?",
+              "clarifier": "Comment your answer below (Hint: File base is 666!)",
+              "ink": "red",
+              "annotation": "underline"
+            }
+          ],
+          "sideNotes": [
+            {
+              "text": "Next Class (#2): Bash Scripting, Crontab & Windows AD/DNS/DHCP!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 60
+        }
+      ]
+    },
+    {
+      "chapterSlug": "ch_02_bash_cron_windows_ad",
+      "chapterTitle": "Ch 02: Bash Scripting, Crontab & Windows Server AD/DNS/DHCP",
+      "slides": [
+        {
+          "slideId": 1,
+          "topicTag": "Exam Scope & Automation Hook",
+          "examTier": "foundation",
+          "title": "Automation & Enterprise Identity (Server Admin Hook)",
+          "titleClarifier": "ICAR Paper-II: +3 Correct / -1 Wrong (Unit 8 Complete!)",
+          "slideType": "concept",
+          "narrationText": "Welcome back to Lecture Two of Unit Eight for ICAR ASRB T-3 and T-4 Information Technology Paper-Two! Remember our golden rule: every question is plus three or minus one, with zero interview rounds—so clean conceptual clarity directly decides your selection. In Lecture One we mastered single-server Linux internals. Today we scale up to two massive enterprise pillars that examiners pair together in Unit Eight: first, Linux automation using Bash scripting, grep, awk, sed, and five-field crontab scheduling; and second, Windows Server Administration—Active Directory Domain Services, Group Policy LSDOU precedence, DNS record types, DHCP DORA lease steps, and NTFS versus Share permissions. Think of this as the real-world sysadmin toolkit: Bash scripts automate nightly database backups on Linux, while Active Directory authenticates every employee laptop and printer across a corporate campus.",
+          "points": [
+            {
+              "text": "ICAR Mains Paper-II: Unit 8 = Linux Automation + Windows Server Admin",
+              "clarifier": "High-scoring factual + trace questions (+3 / -1)",
+              "ink": "red",
+              "annotation": "highlight",
+              "highlightPhrase": "+3 / -1"
+            },
+            {
+              "text": "Part A (Linux): Bash ($1, $#, $?), grep/awk/sed & 5-field crontab",
+              "clarifier": "Automates repetitive admin tasks & log parsing",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "Part B (Windows): AD DS (Forest->OU), GPO (LSDOU), DNS, DHCP DORA",
+              "clarifier": "Centralized enterprise identity, IP assignment & file security",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "sideNotes": [
+            {
+              "text": "Ref: GNU Bash Manual & Microsoft Learn AD DS / DHCP Docs",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 58
+        },
+        {
+          "slideId": 2,
+          "topicTag": "Bash Shebang & Special Variables",
+          "examTier": "tier1_icar_ibps",
+          "title": "Bash Scripting: Shebang (#!/bin/bash) & Special Variables",
+          "titleClarifier": "Know $0, $1, $#, $@ and $? Cold for Output Questions!",
+          "slideType": "diagram",
+          "narrationText": "Every Bash script starts on line one with the shebang: hash-bang slash bin slash bash. Why? Because the kernel reads those first two bytes—hash bang—and knows to launch slash bin slash bash to interpret the script, even if the user's current shell is zsh or sh. Next, memorize Bash's five classic special variables. Dollar zero holds the script's own name. Dollar one, dollar two, and so on hold positional command-line arguments. Dollar hash counts how many arguments were passed—not counting dollar zero! Dollar at-sign expands to all arguments safely quoted. And the single most tested variable of all is dollar question-mark: it holds the exit status of the MOST RECENTLY executed command. In POSIX convention, exit status zero means Success, whereas any non-zero value from one to two hundred fifty-five means Failure or an error code.",
+          "points": [
+            {
+              "text": "#!/bin/bash (Shebang) -> Line 1 tells Kernel which interpreter to invoke",
+              "clarifier": "Any '#' on line 2+ is just a comment; line 1 '#!' is parsed by execve()",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "$0 = Script Name | $1..$9 = Args | $# = Arg Count | $@ = All Args",
+              "clarifier": "Example: ./run.sh web db -> $0='./run.sh', $1='web', $#=2",
+              "ink": "black",
+              "annotation": "highlight",
+              "highlightPhrase": "$# = Arg Count"
+            },
+            {
+              "text": "$? = Exit Status of Last Command (0 = Success, Non-zero = Error!)",
+              "clarifier": "Opposite of Python/C booleans! In Bash, 0 is True/Success!",
+              "ink": "red",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "code_trace",
+            "title": "Bash Special Variables Trace",
+            "items": [
+              "Command: ./deploy.sh prod 8080",
+              "  $0 -> './deploy.sh'   (Script name)",
+              "  $1 -> 'prod', $2 -> '8080'",
+              "  $# -> 2               (Count of args, excludes $0)",
+              "  $? -> 0 if last cmd succeeded, 1..255 if it failed"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Exam Trap: In Bash, exit 0 = TRUE/SUCCESS, exit 1 = FALSE/FAIL!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 62
+        },
+        {
+          "slideId": 3,
+          "topicTag": "Bash Control Flow (if / for / test)",
+          "examTier": "tier1_icar_ibps",
+          "title": "Bash Conditionals & Loops: [ ] Numeric vs String Tests",
+          "titleClarifier": "-eq / -gt for Numbers vs = / != for Strings (Critical Distinction!)",
+          "slideType": "diagram",
+          "narrationText": "Bash conditionals have two syntax quirks that trip up C and Python programmers on exams. First, spaces inside square brackets are mandatory: if space bracket space condition space bracket, closed backward by fi. Second, Bash uses different operators for numbers versus strings! To compare integers, use dash eq for equal, dash ne for not equal, dash gt for greater than, and dash lt for less than. If you accidentally write less-than or greater-than inside single brackets, Bash treats it as file redirection! For strings, use equals or not-equals, and for file checks use dash f to test if a regular file exists and dash d for a directory. Finally, for loops iterate cleanly over lists or brace ranges like for i in one dot-dot five, closed by done.",
+          "points": [
+            {
+              "text": "Integers: -eq, -ne, -gt, -ge, -lt, -le | Strings: = , != , -z (empty)",
+              "clarifier": "File tests: -e (exists), -f (regular file), -d (directory), -x (executable)",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "-eq, -ne, -gt"
+            },
+            {
+              "text": "Mandatory spaces inside [ $a -gt 10 ]; closed by 'fi' (reverse 'if')",
+              "clarifier": "Missing space after '[' causes 'command not found' syntax error!",
+              "ink": "red",
+              "annotation": "underline"
+            },
+            {
+              "text": "Loops: for x in {1..5}; do ... done  |  while [ ... ]; do ... done",
+              "clarifier": "case ... esac also reverses keywords just like if ... fi",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "code_trace",
+            "title": "Clean Bash if/for Pattern",
+            "items": [
+              "#!/bin/bash",
+              "if [ -f \"$1\" ] && [ \"$#\" -eq 1 ]; then",
+              "  for i in 1 2 3; do echo \"Line $i: $1\"; done",
+              "else",
+              "  echo \"Usage: $0 <file>\" ; exit 1",
+              "fi"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Always quote \"$1\" in tests so spaces don't break [ ]!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 60
+        },
+        {
+          "slideId": 4,
+          "topicTag": "Text Processing: grep, awk, sed",
+          "examTier": "tier1_icar_ibps",
+          "title": "Unix Power Trio: grep (Search), sed (Stream Edit), awk (Columns)",
+          "titleClarifier": "One-Line Log & CSV Processing Questions Made Easy",
+          "slideType": "diagram",
+          "narrationText": "Every Linux admin interview and ICAR technical paper tests the Unix text-processing trio: grep, sed, and awk. Memorize their one-word roles. First, grep searches lines matching a pattern: grep -i ignores case, grep -v inverts to show non-matching lines, grep -r searches recursively across folders, and grep -c counts matching lines. Second, sed—Stream Editor—transforms text line by line, most famously search-and-replace: sed 's/old/new/g' replaces every occurrence on each line, and adding -i edits the file in place. Third, awk is a full column-oriented programming language! By default awk splits each line on whitespace into fields dollar one, dollar two, and dollar zero for the whole line, or you can pass -F colon for CSV or etc passwd files. For instance, awk -F: '{print $1}' /etc/passwd prints every username cleanly.",
+          "points": [
+            {
+              "text": "grep = Filter matching lines (-i ignore case, -v invert, -r recursive, -c count)",
+              "clarifier": "grep -E (or egrep) enables extended regex like 'err|fail'",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "grep = Filter"
+            },
+            {
+              "text": "sed = Stream Editor ('s/old/new/g' global replace; -i in-place edit)",
+              "clarifier": "Without 'g' flag, sed replaces ONLY the first match per line!",
+              "ink": "red",
+              "annotation": "underline"
+            },
+            {
+              "text": "awk = Column/Field Processor (-F':' sets delimiter; $1, $2, $NF=last)",
+              "clarifier": "NR = current line number; $0 = entire line",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "grep vs sed vs awk Comparison",
+            "headers": ["Tool", "Primary Job", "Classic One-Liner"],
+            "rows": [
+              ["grep", "Pattern line matching", "grep -iv 'debug' app.log"],
+              ["sed", "Find/replace stream edit", "sed -i 's/http/https/g' cfg"],
+              ["awk", "Column extraction & math", "awk -F: '{print $1,$3}' /etc/passwd"]
+            ],
+            "highlightRow": 2
+          },
+          "doubt": {
+            "question": "If I run sed 's/cat/dog/' on a line with two 'cat' words, do both change?",
+            "teacherReply": "No! Only the first 'cat' on each line changes unless you add the 'g' (global) flag: 's/cat/dog/g'."
+          },
+          "sideNotes": [
+            {
+              "text": "Pipe combo: grep 'ERROR' log | awk '{print $1}' | sort | uniq -c",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 64
+        },
+        {
+          "slideId": 5,
+          "topicTag": "crontab 5-Field Scheduling",
+          "examTier": "tier1_icar_ibps",
+          "title": "Crontab 5-Field Syntax: Minute, Hour, Day, Month, Weekday",
+          "titleClarifier": "Left-to-Right Smallest-to-Largest Unit Rule (With */n Step Syntax)",
+          "slideType": "diagram",
+          "narrationText": "How does Linux run nightly backups at two-thirty AM without human intervention? Using cron! Users edit their schedule with crontab -e and list active jobs with crontab -l. Every cron line begins with exactly FIVE time fields separated by spaces, followed by the command to run. Read the five fields from left to right: Minute zero to fifty-nine, Hour zero to twenty-three, Day of Month one to thirty-one, Month one to twelve, and Day of Week zero to seven where both zero and seven mean Sunday! An asterisk means every valid value. A slash adds a step interval—so */15 in field one means every fifteen minutes. A comma lists specific values, and a hyphen specifies a range like one-to-five for Monday through Friday. Remember: cron runs with a minimal PATH, so always use absolute paths inside cron commands!",
+          "points": [
+            {
+              "text": "5 Fields: [Min 0-59] [Hour 0-23] [DOM 1-31] [Month 1-12] [DOW 0-7]",
+              "clarifier": "Mnemonic: 'My Hungry Dog Munching Donuts' (M-H-D-M-D)",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "Min 0-59"
+            },
+            {
+              "text": "Operators: * (Every) | */n (Every n steps) | , (List) | - (Range)",
+              "clarifier": "Sunday = 0 or 7; Mon-Fri = 1-5; Jan-Dec = 1-12",
+              "ink": "black",
+              "annotation": "none"
+            },
+            {
+              "text": "Trap: If BOTH DOM and DOW are non-*, cron uses OR (runs on either!)",
+              "clarifier": "Commands: crontab -e (edit), crontab -l (list), crontab -r (remove)",
+              "ink": "red",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "code_trace",
+            "title": "Decoding Crontab Schedules",
+            "items": [
+              "  *     *     *     *     *   command",
+              " Min   Hr   DOM   Mon   DOW",
+              " 30     2     *     *     0   /usr/local/bin/backup.sh  -> Sun 2:30 AM",
+              "*/10    9-17  *     *    1-5  /opt/check.sh             -> Every 10m, 9-5 M-F"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Special macros: @reboot, @daily (0 0 * * *), @hourly (0 * * * *)",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 64
+        },
+        {
+          "slideId": 6,
+          "topicTag": "Windows Active Directory Hierarchy",
+          "examTier": "foundation",
+          "title": "Active Directory (AD DS): Forest, Tree, Domain & OU",
+          "titleClarifier": "Security Boundary (Forest) vs Administrative Boundary (Domain/OU)",
+          "slideType": "diagram",
+          "narrationText": "Now we cross over to Microsoft Windows Server Administration! Active Directory Domain Services, or AD DS, is Microsoft's centralized directory database—using LDAP for queries and Kerberos for single sign-on authentication—stored inside the NTDS dot dit file on Domain Controllers. Memorize the four-level logical hierarchy from top to bottom. At the very top sits the Forest: the ultimate security and schema boundary containing one or more Trees. A Tree is a group of Domains sharing a contiguous DNS namespace, like corp.com and sales.corp.com. A Domain is the core administrative and replication boundary sharing one user/computer database. Inside a Domain sit Organizational Units or OUs—folders used to organize users and computers so you can delegate admin rights and link Group Policies cleanly.",
+          "points": [
+            {
+              "text": "Forest = Top Security & Schema Boundary (1+ Trees, Global Catalog)",
+              "clarifier": "All domains in a forest share one Schema & automatic two-way trusts",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "Forest = Top Security"
+            },
+            {
+              "text": "Tree = Contiguous DNS Namespace | Domain = Replication & Auth Boundary",
+              "clarifier": "Domain Controller (DC) hosts AD database (ntds.dit) + Kerberos KDC",
+              "ink": "black",
+              "annotation": "none"
+            },
+            {
+              "text": "OU (Organizational Unit) = Container for GPO linking & admin delegation",
+              "clarifier": "Note: Cannot assign file permissions to an OU; use Security Groups!",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "layers",
+            "title": "AD DS Logical Hierarchy (Top to Bottom)",
+            "ink": "blue",
+            "items": [
+              "1. Forest (Ultimate Security & Schema Boundary)",
+              "2. Tree (Contiguous DNS Namespace: icar.gov.in)",
+              "3. Domain (Administrative & Replication Unit)",
+              "4. Organizational Unit / OU (GPO Target & Delegation)"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Protocols: AD uses Kerberos (port 88) + LDAP (389) + DNS (53)!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 62
+        },
+        {
+          "slideId": 7,
+          "topicTag": "Group Policy Objects (GPO) & LSDOU",
+          "examTier": "tier1_icar_ibps",
+          "title": "GPO Processing Order: L-S-D-O-U Precedence & Conflicts",
+          "titleClarifier": "Last Applied Wins! (Local -> Site -> Domain -> OU)",
+          "slideType": "diagram",
+          "narrationText": "In Windows Server exams, Group Policy Object precedence is an absolute must-know. Administrators use GPOs to push desktop lockouts, firewall rules, or password policies across thousands of machines automatically. When a computer boots or a user logs in, Windows applies GPOs in a strict sequence remembered by the acronym LSDOU: first Local policy on the PC, second Site policy, third Domain policy, and fourth Organizational Unit policy—from parent OU down to child OU. Here is the golden conflict rule: LAST APPLIED WINS! So if the Domain GPO enables USB ports, and the Finance OU GPO disables USB ports, the Finance OU policy runs after the Domain policy and overwrites it—USB ports stay disabled! Two override flags exist: Enforced on a parent prevents child OUs from overriding it, while Block Inheritance on an OU stops non-enforced parent GPOs.",
+          "points": [
+            {
+              "text": "Processing Order: L (Local) -> S (Site) -> D (Domain) -> OU (Parent->Child)",
+              "clarifier": "Mnemonic: 'LSDOU' — applied sequentially at boot/logon",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "L (Local) -> S (Site) -> D (Domain) -> OU"
+            },
+            {
+              "text": "Conflict Rule: LAST APPLIED WINS (Child OU beats Domain beats Local!)",
+              "clarifier": "Refresh manually anytime via command: gpupdate /force",
+              "ink": "green",
+              "annotation": "box"
+            },
+            {
+              "text": "Overrides: 'Enforced' (Parent wins always) > 'Block Inheritance'",
+              "clarifier": "Computer Config runs at boot; User Config runs at logon",
+              "ink": "red",
+              "annotation": "underline"
+            }
+          ],
+          "diagram": {
+            "kind": "timeline",
+            "title": "GPO Application & Precedence Timeline",
+            "steps": [
+              "1. Local",
+              "2. Site",
+              "3. Domain",
+              "4. Parent OU",
+              "5. Child OU (Wins!)"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Exam Trap: Password policy in AD applies at DOMAIN level, not OU!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 62
+        },
+        {
+          "slideId": 8,
+          "topicTag": "DNS Record Types",
+          "examTier": "tier1_icar_ibps",
+          "title": "DNS Resource Records: A, AAAA, CNAME, MX, PTR & NS",
+          "titleClarifier": "Forward vs Reverse Lookup + Mail & Alias Records",
+          "slideType": "diagram",
+          "narrationText": "Active Directory cannot even function without DNS—Domain Controllers register SRV records so clients can locate them. Let us lock in the six core DNS Resource Record types tested across IT exams. An A record maps a hostname to a thirty-two-bit IPv4 address. A quad-A or AAAA record maps a hostname to a one-hundred-twenty-eight-bit IPv6 address. A CNAME or Canonical Name record creates an alias pointing one hostname to another hostname, such as www pointing to webserver. A MX or Mail Exchanger record specifies which mail server handles email for a domain, carrying a priority number where lower means higher priority. A PTR or Pointer record does the exact reverse—mapping an IP address back to a hostname inside reverse lookup zones. Finally, NS names the authoritative Name Servers for the zone.",
+          "points": [
+            {
+              "text": "A = Hostname -> IPv4 (32-bit)  |  AAAA = Hostname -> IPv6 (128-bit)",
+              "clarifier": "4 A's = 4 x 32 bits = 128 bits!",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "A = Hostname -> IPv4"
+            },
+            {
+              "text": "CNAME = Alias -> Canonical Name  |  MX = Mail Server (Lower pref = first)",
+              "clarifier": "Never point MX or NS to a CNAME; point them to an A/AAAA record",
+              "ink": "black",
+              "annotation": "none"
+            },
+            {
+              "text": "PTR = Reverse Lookup (IP -> Hostname)  |  NS = Authoritative Name Server",
+              "clarifier": "Also SRV record: locates services like AD Kerberos/LDAP (_ldap._tcp)",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "Must-Know DNS Record Types",
+            "headers": ["Record", "Direction / Role", "Example"],
+            "rows": [
+              ["A", "Name -> IPv4", "web.icar.in -> 10.1.2.5"],
+              ["AAAA", "Name -> IPv6", "web.icar.in -> 2001:db8::5"],
+              ["CNAME", "Alias -> Real Name", "www -> web.icar.in"],
+              ["MX", "Domain -> Mail Host", "mail.icar.in (Pref 10)"],
+              ["PTR", "IP -> Name (Reverse)", "5.2.1.10.in-addr.arpa -> web"],
+              ["NS", "Zone -> DNS Server", "ns1.icar.in"]
+            ],
+            "highlightRow": 4
+          },
+          "sideNotes": [
+            {
+              "text": "DNS uses UDP 53 (queries) & TCP 53 (zone transfers / >512B)!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 62
+        },
+        {
+          "slideId": 9,
+          "topicTag": "DHCP 4-Step DORA Process",
+          "examTier": "tier1_icar_ibps",
+          "title": "DHCP 4-Step DORA Handshake (Discover -> Offer -> Request -> Ack)",
+          "titleClarifier": "UDP Ports 67/68 + Broadcast vs Unicast Details",
+          "slideType": "diagram",
+          "narrationText": "When a Windows or Linux laptop plugs into a network, how does it automatically obtain an IP address, subnet mask, default gateway, and DNS server? Through the four-step DHCP DORA process over UDP—port sixty-seven on the server and port sixty-eight on the client! Step one, Discover: the client has no IP yet, so it broadcasts a DHCPDISCOVER packet to two-five-five-dot-two-five-five-dot-two-five-five-dot-two-five-five. Step two, Offer: any reachable DHCP server replies with a DHCPOFFER proposing an available IP and lease duration. Step three, Request: because multiple servers might reply, the client broadcasts a DHCPREQUEST naming the specific server offer it accepts so other servers release their reserved IPs. Step four, Acknowledge: the chosen server sends DHCPACK finalizing the lease. If no DHCP server responds, Windows falls back to an APIPA address in 169.254.0.0/16.",
+          "points": [
+            {
+              "text": "D -> Discover (Client Broadcast)  |  O -> Offer (Server proposes IP)",
+              "clarifier": "Client src IP = 0.0.0.0, dst = 255.255.255.255 on UDP 68 -> 67",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "D -> Discover"
+            },
+            {
+              "text": "R -> Request (Client Broadcast choosing 1 server) | A -> Ack (Lease locked)",
+              "clarifier": "Broadcast in Request lets rejected servers reclaim their offered IPs",
+              "ink": "green",
+              "annotation": "box"
+            },
+            {
+              "text": "No DHCP Server? Client self-assigns APIPA: 169.254.0.0/16",
+              "clarifier": "Lease renewal happens at 50% (T1 timer) via unicast Request!",
+              "ink": "red",
+              "annotation": "underline"
+            }
+          ],
+          "diagram": {
+            "kind": "timeline",
+            "title": "DHCP DORA 4-Way Handshake (UDP 67/68)",
+            "steps": [
+              "1. DISCOVER (Client->Bcast)",
+              "2. OFFER (Server->Client)",
+              "3. REQUEST (Client->Bcast)",
+              "4. ACK (Server->Lease Active)"
+            ]
+          },
+          "doubt": {
+            "question": "Why is Step 3 (DHCPREQUEST) still sent as a broadcast if the client already knows the server's offer?",
+            "teacherReply": "So any OTHER DHCP servers that sent offers hear which server was chosen and immediately free their held IPs!"
+          },
+          "sideNotes": [
+            {
+              "text": "Remember: DORA = Discover, Offer, Request, Acknowledge!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 64
+        },
+        {
+          "slideId": 10,
+          "topicTag": "NTFS vs Share Permissions",
+          "examTier": "tier2_gate_net",
+          "title": "Windows File Server: NTFS vs Share Permissions & IIS Basics",
+          "titleClarifier": "Most Restrictive Intersection Rule for Network Access!",
+          "slideType": "diagram",
+          "narrationText": "Here is a classic Windows Server administration trap: combining NTFS permissions and Shared Folder permissions. NTFS permissions apply both locally on the server and over the network, offering granular rights like Read, Write, Modify, and Full Control. Share permissions apply ONLY when accessing a folder over the network via SMB, offering just Read, Change, and Full Control. What happens when a user accesses a shared folder over the network? First, calculate the cumulative NTFS permission—the most permissive union of user and group NTFS rights. Second, calculate the cumulative Share permission. Third, take the MOST RESTRICTIVE intersection between the two! So if Ravi has NTFS Full Control, but the Share permission is Read, his effective network permission is Read! Also note IIS—Internet Information Services—is Microsoft's native web server for ASP.NET, HTTP/HTTPS, and Application Pools.",
+          "points": [
+            {
+              "text": "NTFS = Local + Network (Granular) | Share = Network SMB Only (Read/Change/Full)",
+              "clarifier": "Explicit Deny ALWAYS overrides any Allow in Windows ACLs!",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "Network Effective Access = Most Restrictive of (NTFS Union, Share Union)",
+              "clarifier": "Best Practice: Set Share = Full Control/Change, enforce security via NTFS",
+              "ink": "red",
+              "annotation": "highlight",
+              "highlightPhrase": "Most Restrictive"
+            },
+            {
+              "text": "IIS (Internet Information Services) = Windows Web Server (Port 80/443)",
+              "clarifier": "Isolates websites into separate worker processes via Application Pools",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "NTFS vs Share Effective Access Matrix",
+            "headers": ["NTFS (Union)", "Share (Union)", "Effective Network Access"],
+            "rows": [
+              ["Full Control", "Read", "Read (Most Restrictive!)"],
+              ["Read", "Full Control", "Read (Most Restrictive!)"],
+              ["Modify", "Change", "Modify / Change (Write OK)"],
+              ["Any + Explicit Deny", "Full Control", "DENY (Deny always wins!)"]
+            ],
+            "highlightRow": 0
+          },
+          "sideNotes": [
+            {
+              "text": "Local logon ignores Share permissions -> only NTFS applies!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 62
+        },
+        {
+          "slideId": 11,
+          "topicTag": "Linux & Windows Integration Bridge",
+          "examTier": "tier1_icar_ibps",
+          "title": "Sysadmin Comparison: Linux vs Windows Server Equivalents",
+          "titleClarifier": "Quick Cross-Platform Mapping for Mixed-Environment Questions",
+          "slideType": "diagram",
+          "narrationText": "Before our worked trace, let us connect Linux and Windows Server side by side so you never confuse their equivalents in a mixed-environment exam question. For directory and identity, Windows uses Active Directory Domain Services with Kerberos and LDAP, whereas Linux enterprises commonly join AD via SSSD or Samba, or run FreeIPA. For scheduled automation, Linux uses five-field crontab or systemd timers, whereas Windows uses Task Scheduler. For service management, Linux runs systemctl, while Windows uses services dot msc or PowerShell Get-Service. For web serving, Linux commonly runs Nginx or Apache HTTPD, while Windows runs IIS. And for file sharing across OSes, Linux runs Samba to speak Windows' SMB protocol over TCP port four-four-five.",
+          "points": [
+            {
+              "text": "Automation: Linux crontab / systemd-timer  <->  Windows Task Scheduler",
+              "clarifier": "Services: systemctl (Linux) <-> services.msc / PowerShell (Windows)",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "Web Server: Apache / Nginx (Linux)  <->  IIS (Windows Server)",
+              "clarifier": "File Sharing: Samba (Linux) speaks SMB/CIFS (TCP 445) to Windows",
+              "ink": "green",
+              "annotation": "box"
+            },
+            {
+              "text": "Shell: Bash (grep/awk/sed)  <->  PowerShell (Object-based Cmdlets)",
+              "clarifier": "Bash pipes raw text streams; PowerShell pipes .NET objects!",
+              "ink": "red",
+              "annotation": "highlight",
+              "highlightPhrase": "PowerShell pipes .NET objects"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "Enterprise Admin Cross-Platform Map",
+            "headers": ["Function", "Linux Standard", "Windows Server"],
+            "rows": [
+              ["Scheduler", "crontab / systemd .timer", "Task Scheduler"],
+              ["Service Ctrl", "systemctl", "services.msc / sc.exe"],
+              ["Web Server", "Apache HTTPD / Nginx", "IIS (App Pools)"],
+              ["File Share", "NFS / Samba (SMB 445)", "SMB + NTFS Shares"]
+            ],
+            "highlightRow": 3
+          },
+          "sideNotes": [
+            {
+              "text": "SMB/CIFS runs on TCP port 445!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 58
+        },
+        {
+          "slideId": 12,
+          "topicTag": "Worked Crontab & Bash Trace",
+          "examTier": "tier2_gate_net",
+          "title": "Worked Trace: Crontab Schedule + Bash grep/awk Output",
+          "titleClarifier": "Reading Exact Execution Times & Pipeline Output Step-by-Step",
+          "slideType": "diagram",
+          "narrationText": "Let us trace a realistic two-part exam problem combining crontab and a Bash pipeline. Part A: Decode the cron entry: fifteen space fourteen space star space star space one-comma-three-comma-five space slash opt slash audit dot sh. Read left to right: minute equals fifteen, hour equals fourteen—which is two PM in twenty-four-hour time—day of month is every day, month is every month, and day of week is one, three, five—Monday, Wednesday, Friday. So the script runs at two-fifteen PM every Monday, Wednesday, and Friday! Part B: Trace what audit.sh outputs on a three-line log containing INFO ok, ERROR disk_full, and ERROR timeout. First, grep dash c ERROR prints two—Wait! If we run grep ERROR log pipe awk '{print $2}' pipe tr '\\n' ' ', grep keeps only the two ERROR lines, awk extracts column two—disk_full and timeout—and exit code dollar question-mark is zero because grep found matches!",
+          "points": [
+            {
+              "text": "Cron: '15 14 * * 1,3,5' -> Min=15, Hr=14 (2:15 PM), DOW=Mon, Wed, Fri",
+              "clarifier": "Always use 24-hour clock: 14 = 2 PM, 0 = 12 AM midnight",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "2:15 PM"
+            },
+            {
+              "text": "Pipeline: grep 'ERROR' app.log | awk '{print $2}' -> disk_full, timeout",
+              "clarifier": "grep drops 'INFO ok'; awk prints 2nd whitespace-delimited field",
+              "ink": "black",
+              "annotation": "none"
+            },
+            {
+              "text": "Exit Status $? = 0 (Match found!) | $? = 1 if grep found 0 matches",
+              "clarifier": "grep returns 0 on match, 1 on no match, 2 on file error",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "code_trace",
+            "title": "Crontab + Pipeline Execution Trace",
+            "items": [
+              "Cron: 15 14 * * 1,3,5 /opt/audit.sh  => Mon/Wed/Fri at 14:15",
+              "Input app.log: [INFO ok] / [ERROR disk_full] / [ERROR timeout]",
+              "Step 1 (grep 'ERROR'): keeps 2 lines -> $? = 0",
+              "Step 2 (awk '{print $2}'): extracts -> disk_full \\n timeout"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Hour 0-23: 00 is midnight, 12 is noon, 14 is 2 PM!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 66
+        },
+        {
+          "slideId": 13,
+          "topicTag": "ICAR Pattern (+3/-1) Drill #1",
+          "examTier": "tier1_icar_ibps",
+          "title": "Practice Drill #1: Crontab Schedule Decoding",
+          "titleClarifier": "ICAR Pattern (+3 / -1) — Read Every Field Left to Right!",
+          "slideType": "quiz",
+          "narrationText": "Five-second timed drill number one! Read the cron expression carefully: zero space slash-six... wait—zero space star-slash-six space star space star space star space slash usr slash bin slash sync dot sh. That is: 0 */6 * * * /usr/bin/sync.sh. When does this job execute? Option A: Every six minutes. Option B: Every six hours at minute zero. Option C: At six AM every day. Option D: On the sixth day of every month. Five seconds—go! Five, four, three, two, one! Option B: Every six hours at minute zero—specifically zero-zero-hundred, zero-six-hundred, twelve-hundred, and eighteen-hundred! Why is Option A wrong? Because field one is zero, NOT star-slash-six; field two is Hour, so star-slash-six in field two means every six hours!",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "Field 1 = Min (0), Field 2 = Hour (*/6) -> Every 6 hours!",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "When does the crontab entry `0 */6 * * * /usr/bin/sync.sh` execute?",
+            "options": [
+              "Every 6 minutes",
+              "Every 6 hours at minute 0 (00:00, 06:00, 12:00, 18:00)",
+              "Once daily at 6:00 AM",
+              "On the 6th day of every month"
+            ],
+            "correctIndex": 1,
+            "trapNote": "Field 1 is Minute (0) and Field 2 is Hour (*/6), so it runs at minute 0 of every 6th hour. Every 6 minutes would be `*/6 * * * *`.",
+            "countdownSec": 5
+          },
+          "durationSec": 48
+        },
+        {
+          "slideId": 14,
+          "topicTag": "ICAR Pattern (+3/-1) Drill #2",
+          "examTier": "tier1_icar_ibps",
+          "title": "Practice Drill #2: Active Directory GPO Precedence (LSDOU)",
+          "titleClarifier": "ICAR Pattern (+3 / -1) — Last Applied Wins!",
+          "slideType": "quiz",
+          "narrationText": "Five-second timed drill number two! Scenario: A Domain-level GPO sets screen-lock timeout to fifteen minutes, while the Research OU GPO sets screen-lock timeout to five minutes, and no Enforced flag is set. For a user inside the Research OU, what is the effective screen-lock timeout? Option A: Fifteen minutes, because Domain is higher in the tree. Option B: Five minutes, because OU is applied after Domain. Option C: Ten minutes, averaged. Option D: Local PC setting overrides both. Five seconds—begin! Five, four, three, two, one! Option B: Five minutes! Remember LSDOU—Local, Site, Domain, OU—and the golden rule: Last Applied Wins! Since the Research OU policy is processed after the Domain policy, its five-minute setting overwrites the fifteen-minute Domain setting.",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "LSDOU: L -> S -> D -> OU. Later overwrites earlier!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "If a Domain GPO sets screen lock to 15 min and an OU GPO sets it to 5 min (no Enforced flag), what applies to a user in that OU?",
+            "options": [
+              "15 minutes (Domain is higher)",
+              "5 minutes (OU is applied last in LSDOU)",
+              "10 minutes (average)",
+              "Local policy always overrides AD"
+            ],
+            "correctIndex": 1,
+            "trapNote": "GPOs apply in LSDOU order (Local -> Site -> Domain -> OU) and the last applied GPO wins unless a parent GPO is marked Enforced.",
+            "countdownSec": 5
+          },
+          "durationSec": 50
+        },
+        {
+          "slideId": 15,
+          "topicTag": "ICAR Pattern (+3/-1) Drill #3",
+          "examTier": "tier2_gate_net",
+          "title": "Practice Drill #3: DHCP DORA & NTFS vs Share Permissions",
+          "titleClarifier": "ICAR Pattern (+3 / -1) — Spot the Exact Sequence!",
+          "slideType": "quiz",
+          "narrationText": "Five-second timed drill number three! Question: What is the exact four-step message sequence in a DHCP IPv4 lease acquisition, and which transport protocol does it use? Option A: Discover, Offer, Request, Acknowledge over UDP. Option B: Discover, Request, Offer, Acknowledge over TCP. Option C: Request, Offer, Discover, Acknowledge over UDP. Option D: Discover, Offer, Reply, Accept over TCP. Five seconds—lock your answer! Five, four, three, two, one! Option A: Discover, Offer, Request, Acknowledge—DORA—over UDP ports sixty-seven and sixty-eight! Why UDP instead of TCP? Because a booting client has NO IP address yet, so it cannot complete a TCP three-way handshake and must rely on connectionless UDP broadcasts.",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "DORA = Discover -> Offer -> Request -> Acknowledge (UDP 67/68)!",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "What is the exact 4-step DHCP lease sequence and its transport protocol?",
+            "options": [
+              "Discover, Offer, Request, Acknowledge (UDP)",
+              "Discover, Request, Offer, Acknowledge (TCP)",
+              "Request, Offer, Discover, Acknowledge (UDP)",
+              "Discover, Offer, Reply, Accept (TCP)"
+            ],
+            "correctIndex": 0,
+            "trapNote": "Remember DORA (Discover -> Offer -> Request -> Acknowledge) over UDP ports 67/68; TCP cannot be used before the client has an IP.",
+            "countdownSec": 5
+          },
+          "durationSec": 50
+        },
+        {
+          "slideId": 16,
+          "topicTag": "Ch 02 Cheat Sheet & Homework",
+          "examTier": "foundation",
+          "title": "1-Page Revision Sheet + Homework Question",
+          "titleClarifier": "Comment Your Answer Below & Subscribe for AI & GenAI (#3)!",
+          "slideType": "summary",
+          "narrationText": "Let us wrap up Lecture Two with a crisp one-page cheat sheet! On Linux: start scripts with hash-bang slash bin slash bash, remember dollar hash is argument count and dollar question-mark is exit code where zero equals success, use grep to filter, sed to substitute, and awk for columns, and read five-field crontab as Minute, Hour, Day-of-Month, Month, Day-of-Week. On Windows Server: AD DS scales from Forest to Tree to Domain to OU, GPOs apply in LSDOU order where last wins, DNS maps A to IPv4, AAAA to IPv6, CNAME to alias, MX to mail, and PTR to reverse lookup, DHCP runs DORA over UDP, and network folder access equals the most restrictive intersection of NTFS and Share permissions. Homework: If a user has NTFS Modify and Share Read on a shared folder, what is their effective network permission? Comment below, and join Lecture Three on Machine Learning, CNNs, and Generative AI!",
+          "points": [
+            {
+              "text": "Bash: $0=script, $#=arg count, $?=exit (0=OK) | grep / sed / awk",
+              "clarifier": "Crontab 5 fields: Min(0-59) Hr(0-23) DOM(1-31) Mon(1-12) DOW(0-7)",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "$?=exit (0=OK)"
+            },
+            {
+              "text": "Windows: AD (Forest->Tree->Domain->OU) | GPO LSDOU | DNS A/AAAA/MX/PTR | DORA",
+              "clarifier": "Network File Access = Most Restrictive of (NTFS, Share)",
+              "ink": "green",
+              "annotation": "box"
+            },
+            {
+              "text": "HOMEWORK: User has NTFS Modify + Share Read. Effective network access?",
+              "clarifier": "Comment your answer below (Local vs Network trap!)",
+              "ink": "red",
+              "annotation": "underline"
+            }
+          ],
+          "sideNotes": [
+            {
+              "text": "Next Class (#3): ML, Confusion Matrix, CNNs, Sobel/Canny & GenAI!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 60
+        }
+      ]
+    },
+    {
+      "chapterSlug": "ch_03_ml_dl_image_genai",
+      "chapterTitle": "Ch 03: Machine Learning, Deep Learning, Image Processing & GenAI",
+      "slides": [
+        {
+          "slideId": 1,
+          "topicTag": "Exam Scope & AI Landscape Hook",
+          "examTier": "foundation",
+          "title": "From Classical Rules to Learning Systems (Unit 10 Hook)",
+          "titleClarifier": "ICAR Paper-II: +3 Correct / -1 Wrong (Modern AI & GenAI!)",
+          "slideType": "concept",
+          "narrationText": "Welcome to Lecture Three—our final chapter covering Unit Ten, Artificial Intelligence and Emerging Technologies, for ICAR ASRB T-3 and T-4 IT Paper-Two! Remember: one hundred questions, three hundred marks, plus three for every right answer and minus one for every wrong guess. Why did software move from hand-coded if-else rules to Machine Learning? In traditional programming, humans write explicit rules and feed data to get answers—try writing if-else rules to detect crop disease from ten thousand leaf photos and you will fail immediately! In Machine Learning, we feed data AND known answers—labels—so the algorithm discovers the mathematical rules automatically. Today we cover the complete Unit Ten syllabus: Supervised, Unsupervised, and Reinforcement Learning; Confusion Matrix Precision, Recall, and F1-Score; Bias-Variance and L1/L2 Regularization; Neural Networks, CNNs, RNN/LSTM, Sobel/Canny Image Processing, and Transformer Generative AI with RAG.",
+          "points": [
+            {
+              "text": "ICAR Mains Paper-II: Unit 10 = ML, DL, Image Processing & GenAI (+3/-1)",
+              "clarifier": "Fast-growing weightage in recent ASRB/NIC/ISRO technical papers!",
+              "ink": "red",
+              "annotation": "highlight",
+              "highlightPhrase": "ML, DL, Image Processing & GenAI"
+            },
+            {
+              "text": "Classical Code: Rules + Data -> Output  |  ML: Data + Labels -> Learned Rules",
+              "clarifier": "Arthur Samuel (1959): Learning without being explicitly programmed",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "3 Pillars Today: Classical ML Metrics -> Deep Nets/CV -> Transformers/RAG",
+              "clarifier": "Grounded in Russell & Norvig AIMA, Goodfellow DL & Scikit-Learn",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "sideNotes": [
+            {
+              "text": "Ref: Russell & Norvig AIMA; Goodfellow Deep Learning; Scikit-Learn",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 60
+        },
+        {
+          "slideId": 2,
+          "topicTag": "ML Paradigms Taxonomy",
+          "examTier": "foundation",
+          "title": "Supervised vs Unsupervised vs Reinforcement Learning",
+          "titleClarifier": "Labels vs Structure Discovery vs Reward-Driven Agents",
+          "slideType": "diagram",
+          "narrationText": "Russell and Norvig classify Machine Learning into three core paradigms based on the feedback signal available. First, Supervised Learning trains on labeled input-output pairs: if the target is a continuous number like crop yield or house price, it is Regression—using Linear Regression; if the target is a discrete category like spam or disease class, it is Classification—using Logistic Regression, Decision Trees, Support Vector Machines, or K-Nearest Neighbors. Note the classic trap: despite its name, Logistic Regression is a CLASSIFICATION algorithm! Second, Unsupervised Learning receives NO labels and discovers hidden structure: K-Means groups similar points into clusters, while PCA—Principal Component Analysis—compresses high-dimensional features into fewer orthogonal axes. Third, Reinforcement Learning trains an Agent interacting with an Environment to maximize cumulative Reward through trial and error, as in Q-Learning and robotics.",
+          "points": [
+            {
+              "text": "Supervised (Labeled): Regression (Continuous) & Classification (Discrete)",
+              "clarifier": "Trap: Logistic Regression = Classification! Linear Regression = Regression",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "Logistic Regression = Classification"
+            },
+            {
+              "text": "Unsupervised (Unlabeled): Clustering (K-Means) & Dim Reduction (PCA)",
+              "clarifier": "Finds hidden groupings or compresses correlated features",
+              "ink": "black",
+              "annotation": "none"
+            },
+            {
+              "text": "Reinforcement Learning: Agent -> Action -> Environment -> State + Reward",
+              "clarifier": "Balances Exploration (new actions) vs Exploitation (best known reward)",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "3 ML Paradigms & Classic Algorithms",
+            "headers": ["Paradigm", "Input Data", "Classic Algorithms"],
+            "rows": [
+              ["Supervised (Reg)", "X + Continuous y", "Linear Regression, Ridge/Lasso"],
+              ["Supervised (Cls)", "X + Class Label y", "Logistic Reg, SVM, DT, KNN"],
+              ["Unsupervised", "X only (No labels)", "K-Means Clustering, PCA"],
+              ["Reinforcement", "States & Rewards", "Q-Learning, Policy Gradient"]
+            ],
+            "highlightRow": 1
+          },
+          "sideNotes": [
+            {
+              "text": "KNN is 'lazy learning' (no training phase; computes distance at test)!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 64
+        },
+        {
+          "slideId": 3,
+          "topicTag": "Supervised Algorithms Snapshot",
+          "examTier": "tier1_icar_ibps",
+          "title": "Decision Trees, SVM Margin & K-Means / PCA Essentials",
+          "titleClarifier": "Entropy / Gini Impurity, Max-Margin Hyperplane & Elbow Method",
+          "slideType": "diagram",
+          "narrationText": "Let us note the key mathematical idea behind each popular classical algorithm in Scikit-Learn. Decision Trees split data greedily at each node by choosing the feature that maximizes Information Gain—which reduces Shannon Entropy—or minimizes Gini Impurity. Support Vector Machines, or SVMs, find the optimal hyperplane that maximizes the margin between classes, using Support Vectors—the closest boundary points—and the Kernel Trick such as RBF to handle non-linear data. K-Nearest Neighbors classifies a new point by majority vote of its K closest neighbors, making feature scaling mandatory. In Unsupervised learning, K-Means alternates between assigning points to the nearest centroid and updating centroids—choosing K via the Elbow Method—while PCA projects data onto top eigenvectors of the covariance matrix to retain maximum variance.",
+          "points": [
+            {
+              "text": "Decision Tree: Splits via Entropy / Information Gain or Gini Impurity",
+              "clarifier": "Random Forest = Bagging (parallel trees) reduces Variance!",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "SVM: Maximizes Margin between Support Vectors; Kernel Trick for non-linear",
+              "clarifier": "KNN: Distance-based majority vote -> ALWAYS standardize features first!",
+              "ink": "black",
+              "annotation": "highlight",
+              "highlightPhrase": "Maximizes Margin"
+            },
+            {
+              "text": "K-Means: Iterative centroid clustering | PCA: Variance-maximizing projection",
+              "clarifier": "K-Means needs K upfront; PCA uses Eigenvalues/SVD on covariance",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "flowchart",
+            "title": "K-Means Clustering Loop",
+            "ink": "blue",
+            "items": [
+              "1. Pick K initial centroids randomly (or K-Means++)",
+              "2. Assign each point to nearest centroid (Euclidean distance)",
+              "3. Recompute each centroid as mean of its assigned points",
+              "4. Repeat Steps 2-3 until centroids stop moving (converged)"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Bagging (Random Forest) cuts variance; Boosting (XGBoost) cuts bias!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 62
+        },
+        {
+          "slideId": 4,
+          "topicTag": "Confusion Matrix & Metrics",
+          "examTier": "tier1_icar_ibps",
+          "title": "Confusion Matrix: Accuracy, Precision, Recall & F1-Score",
+          "titleClarifier": "Why Accuracy Fails on Imbalanced Datasets (The 99% Trap!)",
+          "slideType": "diagram",
+          "narrationText": "Suppose a crop-disease dataset has ninety-nine healthy leaves and only one infected leaf. A dumb model that ALWAYS predicts healthy gets ninety-nine percent Accuracy—yet catches zero percent of diseased crops! That is why exams test the Confusion Matrix: True Positives TP, False Positives FP—a Type One error or false alarm—False Negatives FN—a Type Two error or missed detection—and True Negatives TN. Memorize the three golden formulas. Precision equals TP divided by TP plus FP: out of all predicted positives, how many were truly positive? Recall, also called Sensitivity, equals TP divided by TP plus FN: out of all actual positives, how many did we catch? F1-Score is the Harmonic Mean of Precision and Recall: two times Precision times Recall divided by Precision plus Recall—punishing extreme imbalance between the two!",
+          "points": [
+            {
+              "text": "Precision = TP / (TP + FP)  [Minimizes False Alarms / Type-I Error]",
+              "clarifier": "Critical in Spam Filter (don't block real job-offer emails!)",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "Precision = TP / (TP + FP)"
+            },
+            {
+              "text": "Recall = TP / (TP + FN)  [Minimizes Missed Cases / Type-II Error]",
+              "clarifier": "Critical in Cancer/Disease Screening (never miss a sick case!)",
+              "ink": "red",
+              "annotation": "underline"
+            },
+            {
+              "text": "F1-Score = 2 * (P * R) / (P + R)  [Harmonic Mean, NOT Arithmetic!]",
+              "clarifier": "Accuracy = (TP + TN) / Total -> Misleading on imbalanced data",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "2x2 Confusion Matrix Layout",
+            "headers": ["Actual \\ Pred", "Predicted Pos (1)", "Predicted Neg (0)"],
+            "rows": [
+              ["Actual Pos (1)", "TP (True Positive)", "FN (Miss / Type-II)"],
+              ["Actual Neg (0)", "FP (False Alarm / Type-I)", "TN (True Negative)"]
+            ],
+            "highlightRow": 0
+          },
+          "doubt": {
+            "question": "Why does F1-Score use Harmonic Mean instead of a simple average (P+R)/2?",
+            "teacherReply": "Because if Precision=1.0 and Recall=0.0, simple average gives 0.50, whereas Harmonic Mean gives 0.0—exposing the broken model!"
+          },
+          "sideNotes": [
+            {
+              "text": "FP = Type-I Error | FN = Type-II Error. Recall = Sensitivity!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 66
+        },
+        {
+          "slideId": 5,
+          "topicTag": "Bias-Variance & Regularization",
+          "examTier": "tier2_gate_net",
+          "title": "Bias-Variance Tradeoff: Underfitting vs Overfitting & L1/L2",
+          "titleClarifier": "Lasso (L1 -> Sparse Zeros) vs Ridge (L2 -> Smooth Small Weights)",
+          "slideType": "diagram",
+          "narrationText": "Every machine learning model balances two competing errors: Bias and Variance. High Bias means the model is too simple—like fitting a straight line to curved data—causing Underfitting with high error on BOTH training and test sets. High Variance means the model is too complex—memorizing training noise—causing Overfitting with near-zero training error but terrible test error! How do we cure Overfitting? Use Cross-Validation, gather more data, apply Dropout in neural nets, or add Regularization penalties to the loss function. L1 Regularization, called Lasso, adds lambda times the sum of absolute weights, which shrinks useless feature weights to EXACT ZERO—performing automatic feature selection. L2 Regularization, called Ridge, adds lambda times the sum of squared weights, shrinking weights smoothly toward zero without eliminating them.",
+          "points": [
+            {
+              "text": "High Bias = Underfitting (Too simple; bad on Train AND Test)",
+              "clarifier": "Fix: Add features, increase model complexity, reduce regularization",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "High Variance = Overfitting (Memorized noise; great Train, bad Test)",
+              "clarifier": "Fix: More data, k-fold CV, L1/L2 Regularization, Dropout, Pruning",
+              "ink": "red",
+              "annotation": "highlight",
+              "highlightPhrase": "Overfitting"
+            },
+            {
+              "text": "L1 (Lasso): |w| -> Sparse exact 0s (Feature Selection) | L2 (Ridge): w^2 -> Smooth",
+              "clarifier": "Dropout randomly zeroes neuron outputs during training only!",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "Underfitting vs Overfitting Diagnosis",
+            "headers": ["Regime", "Train Error", "Test Error", "Primary Cure"],
+            "rows": [
+              ["High Bias (Underfit)", "High", "High", "More features / deeper model"],
+              ["Balanced Sweet Spot", "Low", "Low", "Deploy & monitor!"],
+              ["High Variance (Overfit)", "Very Low", "High", "L1/L2 Reg, Dropout, More Data"]
+            ],
+            "highlightRow": 2
+          },
+          "sideNotes": [
+            {
+              "text": "L1 = Lasso (|w|, feature selection); L2 = Ridge (w^2, weight decay)!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 62
+        },
+        {
+          "slideId": 6,
+          "topicTag": "Perceptron & Backpropagation",
+          "examTier": "foundation",
+          "title": "Deep Learning Core: Perceptron, MLP & Backpropagation",
+          "titleClarifier": "Why Single Perceptron Fails XOR & How Chain Rule Trains Deep Nets",
+          "slideType": "diagram",
+          "narrationText": "Now step into Goodfellow's Deep Learning! A single Perceptron computes a weighted sum of inputs plus a bias, then passes it through a step or activation function. Minsky and Papert famously showed a single linear Perceptron can solve AND and OR, but CANNOT solve XOR because XOR is not linearly separable! Adding one or more Hidden Layers with non-linear activation functions creates a Multi-Layer Perceptron, which can approximate any continuous function. How does an MLP learn? In two passes: first, the Forward Pass computes predictions and measures Loss—such as Mean Squared Error for regression or Cross-Entropy for classification. Second, Backpropagation applies the Calculus Chain Rule backward from output to input to compute gradients of the loss with respect to every weight, and Gradient Descent updates weights opposite the gradient.",
+          "points": [
+            {
+              "text": "Single Perceptron: y = f(w.x + b) -> Linearly separable ONLY (Fails XOR!)",
+              "clarifier": "MLP (Hidden Layer + Non-linear Activation) solves XOR easily",
+              "ink": "red",
+              "annotation": "highlight",
+              "highlightPhrase": "Fails XOR!"
+            },
+            {
+              "text": "Forward Pass -> Compute predictions & Loss (MSE / Cross-Entropy)",
+              "clarifier": "Without non-linear activations, 100 layers collapse to 1 linear layer!",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "Backpropagation = Chain Rule gradients + Gradient Descent (w <- w - lr*grad)",
+              "clarifier": "Optimizers: SGD, Momentum, Adam (adaptive learning rates)",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "flowchart",
+            "title": "Neural Network Training Loop",
+            "ink": "blue",
+            "items": [
+              "1. Forward Pass: Input X -> Hidden Layers -> Prediction y_hat",
+              "2. Loss Calculation: Compare y_hat vs True y (Cross-Entropy / MSE)",
+              "3. Backpropagation: Compute dLoss/dW via Calculus Chain Rule",
+              "4. Optimizer Step: Update weights W = W - lr * gradient (Adam/SGD)"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Adam = Momentum + RMSProp (default optimizer in PyTorch/Keras)!",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 62
+        },
+        {
+          "slideId": 7,
+          "topicTag": "Activation Functions",
+          "examTier": "tier1_icar_ibps",
+          "title": "Activation Functions: Sigmoid, Tanh, ReLU & Softmax",
+          "titleClarifier": "Exact Output Ranges & Vanishing Gradient Behavior",
+          "slideType": "diagram",
+          "narrationText": "Activation functions are guaranteed exam questions—memorize their formulas, output ranges, and where each one is used. First, Sigmoid squashes any real number into zero to one, ideal for binary classification output probabilities, but its tiny derivative causes Vanishing Gradients in deep hidden layers. Second, Tanh squashes inputs into minus one to plus one, zero-centered—better than Sigmoid in shallow nets, though still prone to vanishing gradients. Third, ReLU—Rectified Linear Unit—computes max of zero and x: zero for negatives, identity for positives! ReLU is the default for hidden layers because it is fast and avoids vanishing gradients for positive inputs, though dead neurons can occur. Fourth, Softmax sits at the output layer of multi-class classifiers, converting raw logits into a probability distribution that sums to exactly one.",
+          "points": [
+            {
+              "text": "Sigmoid: (0, 1) -> Binary output layer (Suffers Vanishing Gradient)",
+              "clarifier": "Max derivative of Sigmoid is only 0.25 -> shrinks over many layers!",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "ReLU: max(0, x) -> [0, +inf) -> Default for Deep Hidden Layers!",
+              "clarifier": "Fast, sparse, no positive saturation; Leaky ReLU fixes 'dying ReLU'",
+              "ink": "green",
+              "annotation": "highlight",
+              "highlightPhrase": "ReLU: max(0, x)"
+            },
+            {
+              "text": "Tanh: (-1, +1) Zero-centered | Softmax: Multi-class probs summing to 1.0",
+              "clarifier": "Softmax(z_i) = exp(z_i) / sum(exp(z_j))",
+              "ink": "black",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "4 Core Activation Functions",
+            "headers": ["Function", "Output Range", "Primary Role"],
+            "rows": [
+              ["Sigmoid", "(0, 1)", "Binary classification output"],
+              ["Tanh", "(-1, +1)", "Zero-centered hidden (RNN gates)"],
+              ["ReLU", "[0, +inf)", "Default hidden layer (CNN/MLP)"],
+              ["Softmax", "(0, 1), Sum = 1", "Multi-class output probabilities"]
+            ],
+            "highlightRow": 2
+          },
+          "sideNotes": [
+            {
+              "text": "Vanishing Gradient: Sigmoid/Tanh saturate at extremes -> grad ~ 0!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 62
+        },
+        {
+          "slideId": 8,
+          "topicTag": "CNN & RNN / LSTM Architectures",
+          "examTier": "tier1_icar_ibps",
+          "title": "CNNs (Spatial Images) vs RNN / LSTM (Sequential Data)",
+          "titleClarifier": "Convolution + MaxPooling vs Hidden State & Forget Gates",
+          "slideType": "diagram",
+          "narrationText": "Why not feed a thousand-by-thousand RGB image directly into a flat MLP? That would need three million input weights per neuron! Instead, Convolutional Neural Networks—CNNs—exploit spatial locality and weight sharing. Convolutional layers slide small learnable filters—say three-by-three kernels—across the image to extract edges, textures, and object parts. Pooling layers—especially Max Pooling—downsample feature maps to reduce computation and add translation invariance before a final Fully Connected Softmax head. Now what about sequential data like speech, weather time-series, or text? Recurrent Neural Networks—RNNs—pass a hidden state from step t minus one to step t, but vanilla RNNs forget long-range context due to vanishing gradients. LSTMs—Long Short-Term Memory networks—solve this using a persistent Cell State controlled by Forget, Input, and Output gates.",
+          "points": [
+            {
+              "text": "CNN: Conv (Learnable 3x3 Filters) + ReLU + MaxPool (Downsample) -> FC",
+              "clarifier": "Weight sharing cuts parameters massively & gives translation invariance",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "Conv (Learnable 3x3 Filters)"
+            },
+            {
+              "text": "RNN: Loops hidden state h_t = f(h_{t-1}, x_t) for sequences/time-series",
+              "clarifier": "Vanilla RNN fails on long sequences due to Vanishing Gradient",
+              "ink": "black",
+              "annotation": "none"
+            },
+            {
+              "text": "LSTM: Cell State + 3 Gates (Forget, Input, Output) for long-term memory",
+              "clarifier": "GRU is a lighter 2-gate (Reset, Update) variant of LSTM",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "layers",
+            "title": "Classic CNN Image Classification Pipeline",
+            "ink": "blue",
+            "items": [
+              "Input Image (H x W x 3 RGB Channels)",
+              "Conv2D + ReLU (Extracts edges, shapes, textures)",
+              "MaxPool2D (2x2 spatial downsampling -> invariance)",
+              "Flatten -> Dense/FC -> Softmax (Class Probabilities)"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "CNN = Spatial (Images); RNN/LSTM = Sequential (Text/Audio/Time)!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 64
+        },
+        {
+          "slideId": 9,
+          "topicTag": "Image Processing: Histogram Eq & Edges",
+          "examTier": "tier1_icar_ibps",
+          "title": "Image Processing: Histogram Equalization, Sobel & Canny Edges",
+          "titleClarifier": "OpenCV Fundamentals: Contrast Stretching & Edge Detection",
+          "slideType": "diagram",
+          "narrationText": "Unit Ten specifically lists Classical Image Processing: Histogram Equalization and Edge Detection using Sobel and Canny. First, Histogram Equalization fixes low-contrast, washed-out grayscale images by redistributing pixel intensities via the Cumulative Distribution Function so the histogram spans the full zero-to-two-fifty-five range evenly! Second, Edge Detection finds sharp intensity jumps. The Sobel operator uses two three-by-three first-derivative convolution kernels—Gx for horizontal changes and Gy for vertical changes—approximating gradient magnitude, though it is sensitive to noise. The Canny Edge Detector is the gold-standard multi-stage pipeline: one, Gaussian blur to suppress noise; two, Sobel gradients for edge strength and direction; three, Non-Maximum Suppression to thin blurry edges to one-pixel ridges; and four, Hysteresis Thresholding with a high and low threshold to keep true connected edges.",
+          "points": [
+            {
+              "text": "Histogram Equalization: Uses CDF to spread pixel intensities (0-255) -> Contrast",
+              "clarifier": "CLAHE = Contrast Limited Adaptive Histogram Eq (prevents noise blowup)",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "Histogram Equalization"
+            },
+            {
+              "text": "Sobel Operator: 3x3 1st-Derivative Gx & Gy kernels (Fast, noise-sensitive)",
+              "clarifier": "Gradient Magnitude G = sqrt(Gx^2 + Gy^2)",
+              "ink": "black",
+              "annotation": "none"
+            },
+            {
+              "text": "Canny Edge (4 Steps): Gaussian Blur -> Sobel -> Non-Max Suppression -> Hysteresis",
+              "clarifier": "Produces crisp 1-pixel-wide edges using Dual Thresholds (Low/High)",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "timeline",
+            "title": "Canny Edge Detection 4-Stage Pipeline",
+            "steps": [
+              "1. Gaussian Blur",
+              "2. Sobel Gx/Gy",
+              "3. Non-Max Suppress",
+              "4. Hysteresis (T_low, T_high)"
+            ]
+          },
+          "doubt": {
+            "question": "Why does Canny run Non-Maximum Suppression after computing Sobel gradients?",
+            "teacherReply": "Sobel gives thick, blurry edge bands; Non-Maximum Suppression keeps only local gradient peaks, thinning edges to 1 pixel!"
+          },
+          "sideNotes": [
+            {
+              "text": "Sobel = 1st derivative; Laplacian = 2nd derivative zero-crossings!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 64
+        },
+        {
+          "slideId": 10,
+          "topicTag": "Generative AI: Transformers & Self-Attention",
+          "examTier": "tier2_gate_net",
+          "title": "Generative AI: Transformers, Self-Attention (Q, K, V) & LLMs",
+          "titleClarifier": "Why Attention Replaced Sequential RNNs in GPT, Gemini & BERT",
+          "slideType": "diagram",
+          "narrationText": "How did Large Language Models like GPT and Gemini achieve their breakthrough? In 2017, Vaswani and colleagues introduced the Transformer architecture—ditching slow step-by-step RNN recurrence in favor of parallel Self-Attention! Self-Attention lets every token in a sentence look directly at every other token to capture context—for example, resolving what 'it' refers to in a long paragraph. Each token projects into three vectors: Query Q, Key K, and Value V. Scaled Dot-Product Attention computes softmax of Q times K-transpose divided by square root of d_k, multiplied by V—the scaling prevents huge dot products from saturating Softmax! Since Self-Attention has no built-in word order, Transformers add Positional Encodings. Encoder-only models like BERT excel at understanding, while Decoder-only autoregressive models like GPT predict the next token one by one.",
+          "points": [
+            {
+              "text": "Self-Attention: Attention(Q,K,V) = softmax((Q . K^T) / sqrt(d_k)) . V",
+              "clarifier": "Processes ALL tokens in parallel -> scales to massive GPU clusters!",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "softmax((Q . K^T) / sqrt(d_k)) . V"
+            },
+            {
+              "text": "Positional Encoding injects word order (since Attention is permutation-blind)",
+              "clarifier": "Multi-Head Attention runs multiple Q,K,V subspaces simultaneously",
+              "ink": "black",
+              "annotation": "none"
+            },
+            {
+              "text": "BERT (Encoder, Masked LM) vs GPT (Decoder, Autoregressive Next-Token)",
+              "clarifier": "Temperature controls randomness: T~0 deterministic, T>1 creative",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "code_trace",
+            "title": "Transformer Self-Attention Flow",
+            "items": [
+              "1. Tokenize text -> Token Embeddings + Positional Encoding",
+              "2. Project each token -> Query (Q), Key (K), Value (V)",
+              "3. Score = (Q . K^T) / sqrt(d_k)  -> Apply Softmax weights",
+              "4. Context Vector = Weights . V  -> Feed-Forward Network (FFN)"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Paper: 'Attention Is All You Need' (Vaswani et al., 2017)!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 64
+        },
+        {
+          "slideId": 11,
+          "topicTag": "Prompting vs RAG & Frameworks",
+          "examTier": "tier1_icar_ibps",
+          "title": "Prompting vs RAG vs Fine-Tuning + TensorFlow vs PyTorch",
+          "titleClarifier": "Stopping LLM Hallucinations & Knowing Python DL Frameworks",
+          "slideType": "diagram",
+          "narrationText": "Finally, let us compare how we customize LLMs in production and the frameworks used to build them. Pure Prompt Engineering—zero-shot or few-shot examples—shapes style cheaply, but cannot inject private or real-time 2026 ICAR circulars that the LLM never saw during training, leading to hallucinations. RAG—Retrieval-Augmented Generation—solves this without retraining! At query time, a retriever converts the user's question into an embedding, fetches the top-K relevant chunks from a Vector Database like FAISS or Chroma, and injects them into the LLM's prompt so answers stay grounded with citations. Fine-tuning updates model weights for specialized domains or tone. For frameworks: Scikit-Learn rules tabular ML; TensorFlow/Keras offers high-level model.fit() and TFLite mobile deployment; and PyTorch—with dynamic eager execution and Autograd—dominates AI research and LLM training.",
+          "points": [
+            {
+              "text": "Prompting (Zero/Few-Shot) vs RAG (Vector DB + Grounded Context) vs Fine-Tuning",
+              "clarifier": "RAG cuts hallucinations & handles live/private docs without retraining!",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "RAG"
+            },
+            {
+              "text": "PyTorch: Dynamic Graph (Define-by-Run) + Autograd -> Dominant in Research/LLMs",
+              "clarifier": "TensorFlow 2 / Keras: Easy model.fit(), TensorBoard & TFLite edge export",
+              "ink": "green",
+              "annotation": "box"
+            },
+            {
+              "text": "Scikit-Learn: Classical ML (SVM, RF, K-Means, PCA, Metrics) on tabular data",
+              "clarifier": "OpenCV (cv2): Classical Image Processing (Canny, Sobel, Histogram Eq)",
+              "ink": "black",
+              "annotation": "none"
+            }
+          ],
+          "diagram": {
+            "kind": "flowchart",
+            "title": "RAG (Retrieval-Augmented Generation) Pipeline",
+            "ink": "blue",
+            "items": [
+              "1. User Query -> Embedding Model -> Query Vector",
+              "2. Vector DB Similarity Search -> Top-K Relevant Doc Chunks",
+              "3. Augmented Prompt = System Rules + Retrieved Chunks + Query",
+              "4. LLM Generates Grounded Answer with Source Citations"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "RAG = Dynamic Knowledge; Fine-Tuning = Behavioral/Style Adaptation!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 62
+        },
+        {
+          "slideId": 12,
+          "topicTag": "Worked Numerical Trace",
+          "examTier": "tier2_gate_net",
+          "title": "Worked Trace: Confusion Matrix -> Accuracy, Precision, Recall & F1",
+          "titleClarifier": "Exact Step-by-Step Arithmetic (No Calculator Needed!)",
+          "slideType": "diagram",
+          "narrationText": "Let us work through a complete Confusion Matrix numerical—this exact calculation appears repeatedly in ICAR, GATE, and NIELIT papers. Suppose a pest-detection classifier is tested on one hundred leaf images and produces: True Positives TP equals forty, False Positives FP equals ten, False Negatives FN equals twenty, and True Negatives TN equals thirty. Let us compute all four metrics cleanly. One: Accuracy equals TP plus TN over Total, which is forty plus thirty divided by one hundred equals zero-point-seven-zero, or seventy percent. Two: Precision equals TP over TP plus FP, which is forty divided by forty plus ten equals forty over fifty equals zero-point-eight-zero, or eighty percent. Three: Recall equals TP over TP plus FN, which is forty divided by forty plus twenty equals forty over sixty equals two-thirds, or zero-point-six-six-seven. Four: F1-Score equals two times zero-point-eight times two-thirds divided by zero-point-eight plus two-thirds—which simplifies cleanly to two times TP over two-TP plus FP plus FN: eighty divided by one hundred ten equals zero-point-seven-two-seven!",
+          "points": [
+            {
+              "text": "Given: TP=40, FP=10, FN=20, TN=30 (Total N = 100)",
+              "clarifier": "Accuracy = (40+30)/100 = 0.70 (70%)",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "Precision = 40 / (40+10) = 40/50 = 0.80  |  Recall = 40 / (40+20) = 40/60 = 0.667",
+              "clarifier": "Shortcut for F1: 2*TP / (2*TP + FP + FN) — avoids messy decimals!",
+              "ink": "black",
+              "annotation": "highlight",
+              "highlightPhrase": "2*TP / (2*TP + FP + FN)"
+            },
+            {
+              "text": "F1-Score = (2 * 40) / (80 + 10 + 20) = 80 / 110 = 0.727 (72.7%)",
+              "clarifier": "Notice F1 (0.727) sits closer to lower value (0.667) than simple avg!",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "code_trace",
+            "title": "Confusion Matrix Numerical Trace",
+            "items": [
+              "Matrix: TP=40, FP=10, FN=20, TN=30 (Sum = 100)",
+              "Accuracy  = (40 + 30) / 100 = 0.70",
+              "Precision = 40 / (40 + 10)  = 40 / 50 = 0.80",
+              "Recall    = 40 / (40 + 20)  = 40 / 60 = 0.667",
+              "F1-Score  = 2*40 / (80+10+20) = 80 / 110 = 0.727"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Exam Shortcut: F1 = 2*TP / (2*TP + FP + FN) saves 30 seconds!",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 66
+        },
+        {
+          "slideId": 13,
+          "topicTag": "ICAR Pattern (+3/-1) Drill #1",
+          "examTier": "tier1_icar_ibps",
+          "title": "Practice Drill #1: Precision vs Recall Numerical",
+          "titleClarifier": "ICAR Pattern (+3 / -1) — Watch Out for FP vs FN Swap!",
+          "slideType": "quiz",
+          "narrationText": "Five-second timed drill number one! Given TP equals thirty, FP equals ten, and FN equals thirty, what is the Recall of the classifier? Option A: zero-point-seven-five. Option B: zero-point-five-zero. Option C: zero-point-three-three. Option D: zero-point-six-zero. Five seconds—calculate Recall fast! Five, four, three, two, one! Lock in Option B: zero-point-five-zero! Why? Recall equals TP divided by TP plus FN—that is thirty divided by thirty plus thirty, which equals thirty over sixty equals zero-point-five-zero! Option A zero-point-seven-five is the classic Precision trap—thirty divided by thirty plus ten equals thirty over forty equals zero-point-seven-five. Always verify whether the denominator uses FP for Precision or FN for Recall!",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "Precision uses FP; Recall uses FN!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "If TP = 30, FP = 10, and FN = 30, what is the Recall of the classifier?",
+            "options": [
+              "0.75",
+              "0.50",
+              "0.33",
+              "0.60"
+            ],
+            "correctIndex": 1,
+            "trapNote": "Recall = TP / (TP + FN) = 30 / (30 + 30) = 0.50. 0.75 is Precision = TP / (TP + FP) = 30 / 40!",
+            "countdownSec": 5
+          },
+          "durationSec": 48
+        },
+        {
+          "slideId": 14,
+          "topicTag": "ICAR Pattern (+3/-1) Drill #2",
+          "examTier": "tier1_icar_ibps",
+          "title": "Practice Drill #2: Regularization & Activation Traps",
+          "titleClarifier": "ICAR Pattern (+3 / -1) — Feature Selection & Hidden Layers",
+          "slideType": "quiz",
+          "narrationText": "Five-second timed drill number two! Which regularization technique adds the sum of absolute values of weights to the loss function and tends to drive irrelevant feature weights to exact zero? Option A: L2 Regularization (Ridge). Option B: L1 Regularization (Lasso). Option C: Dropout. Option D: Batch Normalization. Five seconds—go! Five, four, three, two, one! Option B: L1 Regularization, or Lasso! Remember: L1 penalizes absolute weights modulus w, creating sparse solutions with exact zeros that perform automatic feature selection. L2 Ridge penalizes squared weights, shrinking them smoothly without hitting exact zero, while Dropout randomly zeroes activations during training.",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "L1 (Lasso) = |w| = Sparse Zeros. L2 (Ridge) = w^2 = Smooth shrink.",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "Which regularization penalty adds the sum of absolute weights (|w|) to drive irrelevant feature weights to exact zero?",
+            "options": [
+              "L2 Regularization (Ridge)",
+              "L1 Regularization (Lasso)",
+              "Dropout",
+              "Batch Normalization"
+            ],
+            "correctIndex": 1,
+            "trapNote": "L1 (Lasso) uses |w| and produces sparse exact-zero weights (feature selection); L2 (Ridge) uses w^2 and shrinks weights smoothly without zeroing them.",
+            "countdownSec": 5
+          },
+          "durationSec": 48
+        },
+        {
+          "slideId": 15,
+          "topicTag": "ICAR Pattern (+3/-1) Drill #3",
+          "examTier": "tier2_gate_net",
+          "title": "Practice Drill #3: Canny Edge Detection & Transformers",
+          "titleClarifier": "ICAR Pattern (+3 / -1) — Multi-Stage CV & Self-Attention",
+          "slideType": "quiz",
+          "narrationText": "Five-second timed drill number three! In the Canny Edge Detection pipeline, which stage thins wide gradient ridges down to crisp one-pixel-wide edges before Hysteresis Thresholding? Option A: Histogram Equalization. Option B: Non-Maximum Suppression. Option C: Softmax Normalization. Option D: K-Means Quantization. Five seconds—begin! Five, four, three, two, one! Option B: Non-Maximum Suppression! Remember Canny's four exact stages: one, Gaussian blur for noise removal; two, Sobel gradients for magnitude and angle; three, Non-Maximum Suppression to thin edges to one pixel; and four, Hysteresis Thresholding using high and low thresholds.",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "Canny = Blur -> Sobel -> Non-Max Suppression -> Hysteresis!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "In Canny Edge Detection, which step thins blurry gradient bands into 1-pixel-wide edges before Hysteresis Thresholding?",
+            "options": [
+              "Histogram Equalization",
+              "Non-Maximum Suppression",
+              "Softmax Normalization",
+              "K-Means Quantization"
+            ],
+            "correctIndex": 1,
+            "trapNote": "Canny runs: 1. Gaussian Blur -> 2. Sobel Gradients -> 3. Non-Maximum Suppression (1px thinning) -> 4. Hysteresis Thresholding.",
+            "countdownSec": 5
+          },
+          "durationSec": 48
+        },
+        {
+          "slideId": 16,
+          "topicTag": "Ch 03 Cheat Sheet & Homework",
+          "examTier": "foundation",
+          "title": "1-Page Revision Sheet + Homework Question",
+          "titleClarifier": "Complete ICAR IT Paper-II Series Mastered! Comment Below!",
+          "slideType": "summary",
+          "narrationText": "Congratulations—you have completed all three chapters of Units Eight and Ten! Lock in this final one-page AI cheat sheet. One: ML Paradigms—Supervised includes Regression and Classification such as Logistic Regression, SVM, and KNN; Unsupervised includes K-Means and PCA; Reinforcement maximizes cumulative reward. Two: Metrics & Bias-Variance—Precision uses TP over TP plus FP, Recall uses TP over TP plus FN, F1 is 2*TP over 2*TP+FP+FN; Underfitting is high bias while Overfitting is high variance cured by L1 Lasso or L2 Ridge. Three: Deep Learning & CV—Single Perceptron fails XOR, ReLU max(0,x) prevents positive vanishing gradients, CNNs extract spatial features, LSTMs hold long sequence memory, Histogram Equalization stretches contrast, and Canny thins Sobel edges via Non-Maximum Suppression. Four: GenAI—Transformers scale via Q-K-V Self-Attention, and RAG grounds LLMs via Vector DB retrieval. Homework: If a model has Precision zero-point-eight and Recall zero-point-eight, what is its F1-Score? Comment below, revise your handwritten notes, and go score three hundred out of three hundred in ICAR Paper-Two!",
+          "points": [
+            {
+              "text": "Metrics: P=TP/(TP+FP) | R=TP/(TP+FN) | F1=2*TP/(2*TP+FP+FN)",
+              "clarifier": "Bias=Underfit; Variance=Overfit -> L1 Lasso (|w|=0) / L2 Ridge (w^2)",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "F1=2*TP/(2*TP+FP+FN)"
+            },
+            {
+              "text": "DL/CV/GenAI: ReLU=max(0,x) | CNN=Conv+Pool | Canny=Blur+Sobel+NMS+Hyst | RAG",
+              "clarifier": "Transformer Self-Attention: softmax(QK^T / sqrt(d_k))V",
+              "ink": "green",
+              "annotation": "box"
+            },
+            {
+              "text": "HOMEWORK: If Precision = 0.80 and Recall = 0.80, what is the F1-Score?",
+              "clarifier": "Comment your exact answer below (Zero-trap check!)",
+              "ink": "red",
+              "annotation": "underline"
+            }
+          ],
+          "sideNotes": [
+            {
+              "text": "Full ICAR IT Paper-II Syllabus Complete! Revise & Practice!",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 60
+        }
+      ]
+    }
+  ]
+}
