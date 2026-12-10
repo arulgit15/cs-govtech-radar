@@ -57,6 +57,12 @@ export interface NotebookSlide {
   audioFile?: string;       // Static path relative to public/
 }
 
+export interface CaptionCue {
+  startSec: number;
+  endSec: number;
+  text: string;
+}
+
 export interface LessonManifest {
   [key: string]: unknown;
   examName: string;
@@ -65,4 +71,5 @@ export interface LessonManifest {
   fps: number;
   slides: NotebookSlide[];
   masterAudioFile?: string; // Single combined audio track aligned to slides
+  captions?: CaptionCue[];
 }

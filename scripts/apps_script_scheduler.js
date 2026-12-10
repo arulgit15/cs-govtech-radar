@@ -67,6 +67,10 @@ function triggerLongSlot() {
   dispatchWorkflow("02_produce_and_upload.yml", { slot_mode: "long_only", max_daily_long: "2", max_daily_short: "2" });
 }
 
+function triggerIcarClassSlot() {
+  dispatchWorkflow("04_icar_class_schedule.yml", { max_daily_classes: "3" });
+}
+
 function triggerLifecycleSync() {
   dispatchWorkflow("03_lifecycle_analytics.yml");
 }
@@ -83,14 +87,19 @@ function installScheduleTriggers() {
   // Full 125-Portal Sweep: every 6 hours
   ScriptApp.newTrigger("triggerFullRadarScan").timeBased().everyHours(6).create();
 
-  // Staggered Daily Growth Cadence: 2 Shorts + 2 Longs (3.5-4.5h spacing)
+  // Staggered Daily Growth Cadence: 2 Shorts + 2 Longs (Live Jobs)
   ScriptApp.newTrigger("triggerShortSlot").timeBased().atHour(7).everyDays(1).inTimezone("Asia/Kolkata").create();   // 07:xx AM IST Short #1
   ScriptApp.newTrigger("triggerLongSlot").timeBased().atHour(11).everyDays(1).inTimezone("Asia/Kolkata").create();   // 11:xx AM IST Long #1 (Live/Top-5)
   ScriptApp.newTrigger("triggerShortSlot").timeBased().atHour(16).everyDays(1).inTimezone("Asia/Kolkata").create();  // 04:xx PM IST Short #2
-  ScriptApp.newTrigger("triggerLongSlot").timeBased().atHour(20).everyDays(1).inTimezone("Asia/Kolkata").create();   // 08:xx PM IST Long #2 (Evergreen)
+  ScriptApp.newTrigger("triggerLongSlot").timeBased().atHour(20).everyDays(1).inTimezone("Asia/Kolkata").create();   // 08:xx PM IST Long #2 (Live/Compilation)
+
+  // Dedicated ICAR Paper-II IT Class Series: 3 Classes / Day (isolated slots)
+  ScriptApp.newTrigger("triggerIcarClassSlot").timeBased().atHour(9).everyDays(1).inTimezone("Asia/Kolkata").create();   // 09:xx AM IST ICAR Class #1
+  ScriptApp.newTrigger("triggerIcarClassSlot").timeBased().atHour(14).everyDays(1).inTimezone("Asia/Kolkata").create();  // 02:xx PM IST ICAR Class #2
+  ScriptApp.newTrigger("triggerIcarClassSlot").timeBased().atHour(21).everyDays(1).inTimezone("Asia/Kolkata").create();  // 09:xx PM IST ICAR Class #3
 
   // Lifecycle & Analytics Sync: 08:xx AM IST daily
   ScriptApp.newTrigger("triggerLifecycleSync").timeBased().atHour(8).everyDays(1).inTimezone("Asia/Kolkata").create();
 
-  Logger.log("Installed 7 exact-IST staggered triggers (2 Long + 2 Short/day) for CS GovTech Radar.");
+  Logger.log("Installed 10 exact-IST triggers (2 Long + 2 Short Live Jobs + 3 ICAR IT Classes/day).");
 }

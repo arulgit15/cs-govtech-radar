@@ -1,0 +1,73 @@
+name: 04 ICAR IT Class Scheduler (3/Day)
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_daily_classes:
+        description: "Max ICAR IT Class videos per IST day (default 3)"
+        required: false
+        default: "3"
+        type: string
+
+concurrency:
+  group: icar-class-upload-lock
+  cancel-in-progress: false
+
+jobs:
+  produce-and-upload-class:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: course_studio/renderer/package-lock.json
+
+      - name: Install FFmpeg & Fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+
+      - name: Install Python Dependencies & Playwright
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install piper-tts huggingface_hub
+          playwright install chromium --with-deps
+
+      - name: Install Remotion Renderer Dependencies
+        working-directory: course_studio/renderer
+        run: npm ci
+
+      - name: Render & Upload Next Queued ICAR Paper-II Class (Max 3/Day)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-3.5-flash-lite
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          DEFAULT_PRIVACY_STATUS: public
+          MAX_DAILY_CLASSES: ${{ inputs.max_daily_classes || '3' }}
+        run: python -m course_studio.scripts.class_scheduler --upload
+
+      - name: Upload Class Artifacts Backup
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: icar-class-outputs
+          path: |
+            course_studio/renders/*/*/chapters/*.mp4
+            course_studio/renders/*/*/chapters/*.srt
+            course_studio/renders/*/*/chapters/*_thumb.png
+          if-no-files-found: ignore
+          retention-days: 5

@@ -487,14 +487,146 @@ def _synth_slide_with_fallbacks(spoken: str, mp3_path: Path, raw_wav: Path) -> N
     raise RuntimeError(f"All free TTS engines failed for: {spoken[:80]}...")
 
 
+def _build_caption_cues_for_slide(spoken: str, slide_start: float, slide_dur: float, words_per_cue: int = 7) -> list[dict[str, Any]]:
+    """Distribute spoken words evenly across active speech window (excluding 0.6s breathing tail)."""
+    words = spoken.split()
+    if not words:
+        return []
+    groups = [" ".join(words[i : i + words_per_cue]) for i in range(0, len(words), words_per_cue)]
+    speech_dur = max(2.0, slide_dur - 0.65)
+    total_chars = sum(len(g) for g in groups) or 1
+    cues: list[dict[str, Any]] = []
+    cur = slide_start + 0.1
+    for idx, grp in enumerate(groups):
+        share = (len(grp) / total_chars) * speech_dur
+        end_s = slide_start + speech_dur if idx == len(groups) - 1 else min(slide_start + speech_dur, cur + share)
+        cues.append({"startSec": round(cur, 2), "endSec": round(max(cur + 0.25, end_s), 2), "text": grp})
+        cur = end_s
+    return cues
+
+
+def _fmt_srt_ts(sec: float) -> str:
+    ms = max(0, int(round(sec * 1000)))
+    h, rem = divmod(ms, 3_600_000)
+    m, rem = divmod(rem, 60_000)
+    s, ms_rem = divmod(rem, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d},{ms_rem:03d}"
+
+
+def write_srt_captions(captions: list[dict[str, Any]], srt_path: Path) -> Path:
+    """Export standard YouTube-ready .srt Closed Captions alongside rendered MP4."""
+    srt_path.parent.mkdir(parents=True, exist_ok=True)
+    blocks: list[str] = []
+    for idx, cue in enumerate(captions, start=1):
+        blocks.append(f"{idx}\n{_fmt_srt_ts(cue['startSec'])} --> {_fmt_srt_ts(cue['endSec'])}\n{cue['text']}\n")
+    srt_path.write_text("\n".join(blocks), encoding="utf-8")
+    return srt_path
+
+
+async def _render_icar_thumbnail_async(
+    unit_badge: str,
+    topic_headline: str,
+    ctr_hook: str,
+    out_png: Path,
+) -> Path:
+    import html as html_lib
+    from playwright.async_api import async_playwright
+
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    html_str = f"""<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8" />
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  body {{
+    width: 1280px; height: 720px; overflow: hidden;
+    background: #FDFBF7;
+    background-image:
+      linear-gradient(90deg, transparent 88px, #FCA5A5 88px, #FCA5A5 91px, transparent 91px, transparent 96px, #FCA5A5 96px, #FCA5A5 99px, transparent 99px),
+      linear-gradient(#DBEAFE 2px, transparent 2px);
+    background-size: 100% 100%, 100% 44px;
+    font-family: 'Segoe UI', 'Impact', sans-serif;
+    padding: 20px 26px 18px 116px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }}
+  .top-row {{ display: flex; justify-content: space-between; align-items: center; gap: 16px; }}
+  .exam-badge {{
+    background: #0A2B7A; color: #FFFFFF; border: 4px solid #090D16; border-radius: 14px;
+    padding: 10px 22px; font-size: 38px; font-weight: 900; letter-spacing: 0.02em;
+  }}
+  .marks-badge {{
+    background: #FACC15; color: #090D16; border: 4px solid #090D16; border-radius: 14px;
+    padding: 10px 22px; font-size: 34px; font-weight: 900;
+  }}
+  .unit-band {{
+    background: #DC2626; color: #FFFFFF; border: 4px solid #090D16; border-radius: 16px;
+    padding: 12px 24px; text-align: center; font-size: 48px; font-weight: 900;
+    box-shadow: 6px 6px 0 #090D16;
+  }}
+  .topic-card {{
+    background: #FFFFFF; border: 5px solid #1D4ED8; border-radius: 18px;
+    padding: 22px 26px; text-align: center; box-shadow: 8px 8px 0 rgba(29,78,216,0.22);
+  }}
+  .topic-main {{
+    font-size: 68px; font-weight: 900; color: #0F172A; line-height: 1.05; text-transform: uppercase;
+  }}
+  .hook-pill {{
+    display: inline-block; margin-top: 10px;
+    background: #FEF08A; color: #DC2626; border: 3px solid #DC2626;
+    border-radius: 10px; padding: 6px 18px; font-size: 32px; font-weight: 900;
+  }}
+  .bottom-row {{
+    display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-right: 125px;
+  }}
+  .bot-left {{
+    background: #15803D; color: #FFFFFF; border: 4px solid #090D16; border-radius: 12px;
+    padding: 10px 22px; font-size: 30px; font-weight: 900;
+  }}
+  .bot-right {{
+    background: #090D16; color: #FACC15; border: 3px solid #FACC15; border-radius: 12px;
+    padding: 10px 22px; font-size: 28px; font-weight: 900;
+  }}
+</style>
+</head>
+<body>
+  <div class="top-row">
+    <div class="exam-badge">ICAR ASRB T-3 / T-4 • IT PAPER-II</div>
+    <div class="marks-badge">300 MARKS (+3 / -1)</div>
+  </div>
+  <div class="unit-band">{html_lib.escape(unit_badge)}</div>
+  <div class="topic-card">
+    <div class="topic-main">{html_lib.escape(topic_headline)}</div>
+    <div class="hook-pill">★ {html_lib.escape(ctr_hook)}</div>
+  </div>
+  <div class="bottom-row">
+    <div class="bot-left">HANDWRITTEN CLASS + PYQs + CAPTIONS</div>
+    <div class="bot-right">15+ MIN DEEP LESSON</div>
+  </div>
+</body>
+</html>"""
+    async with async_playwright() as pw:
+        browser = await pw.chromium.launch(headless=True)
+        page = await browser.new_page(viewport={"width": 1280, "height": 720})
+        await page.set_content(html_str, wait_until="load")
+        await page.screenshot(path=str(out_png), type="png")
+        await browser.close()
+    return out_png
+
+
+def render_icar_class_thumbnail(unit_badge: str, topic_headline: str, ctr_hook: str, out_png: Path) -> Path:
+    """Synchronously render a 1280x720 high-CTR A4-Notebook ICAR IT class thumbnail PNG."""
+    return asyncio.run(_render_icar_thumbnail_async(unit_badge, topic_headline, ctr_hook, out_png))
+
+
 def synthesize_chapter_audio_and_sync(manifest: dict[str, Any], exam: str, subject: str, slug: str) -> dict[str, Any]:
-    """Synthesize $0 slide narration (edge-tts + gTTS co.in + Piper fallback), trim silence, layer micro-SFX & -16 LUFS loudnorm, sync slide durations."""
+    """Synthesize $0 slide narration (edge-tts + gTTS co.in + Piper fallback), trim silence, layer micro-SFX & -16 LUFS loudnorm, sync slide durations & captions."""
     work_dir = AUDIO_DIR / exam / subject / slug
     work_dir.mkdir(parents=True, exist_ok=True)
     PUBLIC_AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
     slide_wavs: list[Path] = []
     sfx_events: list[tuple[float, str]] = []
+    all_captions: list[dict[str, Any]] = []
     running_t = 0.0
 
     for idx, slide in enumerate(manifest.get("slides", []), start=1):
@@ -548,6 +680,7 @@ def synthesize_chapter_audio_and_sync(manifest: dict[str, Any], exam: str, subje
             sfx_events.append((reveal_ts, "chime"))
 
         slide_wavs.append(trimmed_wav)
+        all_captions.extend(_build_caption_cues_for_slide(spoken, running_t, dur, words_per_cue=7))
         running_t += dur
 
     concat_list = work_dir / "audio_concat.txt"
@@ -589,6 +722,7 @@ def synthesize_chapter_audio_and_sync(manifest: dict[str, Any], exam: str, subje
     public_dest = PUBLIC_AUDIO_DIR / final_wav.name
     shutil.copy2(final_wav, public_dest)
     manifest["masterAudioFile"] = f"audio/{final_wav.name}"
+    manifest["captions"] = all_captions
     return manifest
 
 
@@ -814,6 +948,20 @@ def main() -> int:
         print(f"[CourseStudio] Rendering Remotion A4 Handwritten Notebook MP4 -> {out_mp4}")
         stats = render_remotion_mp4(manifest_path, out_mp4, extract_previews=True)
         print(f"[CourseStudio] Audited MP4 OK: {stats}")
+
+        if manifest.get("captions"):
+            srt_out = out_mp4.with_suffix(".srt")
+            write_srt_captions(manifest["captions"], srt_out)
+            print(f"[CourseStudio] Exported YouTube SRT Captions: {srt_out}")
+
+        thumb_out = out_mp4.with_name(f"{out_mp4.stem}_thumb.png")
+        render_icar_class_thumbnail(
+            unit_badge=manifest.get("subjectName", args.subject).upper(),
+            topic_headline=manifest.get("chapterTitle", slug).split(":", 1)[-1].strip().upper()[:42],
+            ctr_hook=f"{len(manifest.get('slides', []))} HANDWRITTEN PAGES • PYQs",
+            out_png=thumb_out,
+        )
+        print(f"[CourseStudio] Generated High-CTR Class Thumbnail: {thumb_out}")
 
         if args.shorts:
             short_mp4 = RENDERS_DIR / args.exam / args.subject / f"{args.subject}_{slug}_short_9x16.mp4"

@@ -1,152 +1,702 @@
 {
-  "examName": "ICAR ASRB T-4 • IBPS SO • NET • GATE",
-  "subjectName": "Subject 01: DBMS & DBA",
+  "examName": "ICAR ASRB T-3 / T-4 (IT Paper-II • 300 Marks)",
+  "subjectName": "Unit 3: DBMS • Lecture 1",
   "fps": 30,
   "chapters": [
     {
       "chapterSlug": "ch_01_arch_and_keys",
-      "chapterTitle": "Ch 01: DBMS Architecture, Independence & Keys",
+      "chapterTitle": "Ch 01: 3-Schema Architecture, Independence & Keys",
       "slides": [
         {
           "slideId": 1,
-          "topicTag": "ANSI/SPARC 3-Schema Model",
+          "topicTag": "Exam Scope & Real-World Hook",
           "examTier": "foundation",
-          "title": "Why 3 Levels? (Zero-to-One Intuition)",
-          "titleClarifier": "Hide complex disk bytes from normal users",
-          "slideType": "diagram",
-          "narrationText": "Welcome to Subject One of our Complete 2027 Foundation and ICAR T-4 Information Technology series: DBMS and Database Administration. Imagine a bank ATM or university exam portal. Thousands of students open their scorecard screen, while database admins tune indexes inside SSD blocks. If changing a disk index forced every app screen to rewrite its SQL code, systems would crash every week! That is why DBMS uses the ANSI-SPARC Three-Schema Architecture. On top sits the External View Level tailored per user role. In the middle sits the Conceptual Logical Level storing full tables, keys, and rules. At the bottom sits the Physical Internal Level managing B-Plus tree pages and byte storage on disk.",
+          "title": "Why DBMS Exists (Zero-to-One Hook)",
+          "titleClarifier": "ICAR Paper-II: +3 Correct / -1 Wrong (No Interview!)",
+          "slideType": "concept",
+          "narrationText": "Welcome to Lecture One of our dedicated ICAR ASRB T-3 and T-4 Information Technology Paper-Two series! Remember how final selection works: Paper-Two carries three hundred marks across one hundred technical questions, with plus three for every correct answer and minus one for every wrong guess. There is NO personal interview, so every conceptual mark you lock here directly builds your merit rank. Today we start Unit Three, Database Management Systems, from zero to exam mastery in fifteen-plus minutes. Before touching SQL or keys, ask yourself one simple question: why did software engineers abandon storing data in plain text files or Excel spreadsheets? Because when fifty clerks edit student admission files at the same time, plain files create duplicate copies, broken totals, zero access security, and total data loss if power fails mid-write.",
           "points": [
             {
-              "text": "External Level -> Custom user views (e.g. Student Scorecard)",
-              "clarifier": "Security layer: hide salary columns from clerks",
+              "text": "ICAR Mains Paper-II = 100 Qs | 300 Marks (+3 / -1 Negative!)",
+              "clarifier": "100% Merit Rank from Paper-II — protect every mark!",
+              "ink": "red",
+              "annotation": "highlight",
+              "highlightPhrase": "300 Marks"
+            },
+            {
+              "text": "Plain File System fails at Redundancy, Concurrency & Security",
+              "clarifier": "2 files storing same address -> update 1, other becomes stale!",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "DBMS = Single Centralized Engine enforcing ACID & Rules",
+              "clarifier": "Multiple apps share clean, consistent, concurrent data",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "sideNotes": [
+            {
+              "text": "Ref: Silberschatz Ch 1 (Purpose of DB Systems)",
+              "ink": "blue",
+              "position": "corner"
+            },
+            {
+              "text": "Never guess blindly in ICAR: 1 wrong eats 1/3 of a win!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 60
+        },
+        {
+          "slideId": 2,
+          "topicTag": "File System vs DBMS",
+          "examTier": "tier1_icar_ibps",
+          "title": "7 Classic Problems of File Systems Solved by DBMS",
+          "titleClarifier": "Data Isolation, Integrity, Atomicity & Anomalies",
+          "slideType": "diagram",
+          "narrationText": "Let us write down the exact technical drawbacks of flat file systems that examiners turn into assertion questions. First, Data Redundancy and Inconsistency: storing a student phone number inside both the Library file and Exam file means updating one leaves the other wrong. Second, Difficulty in Accessing Data: every new search needs a fresh C or Python script, whereas DBMS gives declarative SQL. Third, Data Isolation: files sit in scattered CSV and binary formats. Fourth, Integrity Problems: checking minimum age or positive balance sits inside scattered app code instead of database constraints. Fifth, Atomicity Problem: if power dies halfway through a bank transfer, plain files debit one account without crediting the other! Sixth, Concurrent Access Anomalies: two users withdrawing the last ten thousand rupees together. Seventh, Security Problems: you cannot restrict a clerk to seeing names without salary columns in a flat CSV file.",
+          "points": [
+            {
+              "text": "Redundancy -> Same data copied -> Inconsistency on partial update",
+              "clarifier": "DBMS solves via Normalization & Single Source of Truth",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "Inconsistency"
+            },
+            {
+              "text": "Atomicity Failure -> Crash mid-transfer leaves half-updated files",
+              "clarifier": "DBMS ensures All-or-Nothing transaction rollback",
+              "ink": "red",
+              "annotation": "underline"
+            },
+            {
+              "text": "Security & Integrity -> Column-level Views & CHECK constraints",
+              "clarifier": "Flat files expose full file to anyone with read access",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "File System vs DBMS Snapshot",
+            "headers": ["Dimension", "Flat File System", "Modern DBMS"],
+            "rows": [
+              ["Redundancy", "High (Siloed Files)", "Controlled via Keys"],
+              ["Crash Safety", "Partial Write Risk", "ACID Rollback Logs"],
+              ["Access Control", "Whole File Only", "Row/Column GRANT"]
+            ],
+            "highlightRow": 1
+          },
+          "sideNotes": [
+            {
+              "text": "Key Term: Data Isolation = scattered formats across files.",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 64
+        },
+        {
+          "slideId": 3,
+          "topicTag": "ANSI/SPARC 3-Schema Architecture",
+          "examTier": "foundation",
+          "title": "3-Level ANSI/SPARC Architecture Stack",
+          "titleClarifier": "External View • Conceptual Logical • Internal Physical",
+          "slideType": "diagram",
+          "narrationText": "Now draw the famous three-level ANSI-SPARC Architecture in your notebook. Think of it as three clean protective layers separating human users from raw spinning disks. At the top sits the External or View Level. Different user groups see only the slice they need: a student sees their own marksheet, while a cashier sees fee dues without seeing exam questions. In the middle sits the Conceptual or Logical Level. This holds the complete global design of ALL tables, attributes, data types, relationships, and integrity constraints—completely independent of whether storage uses SSDs or spinning HDDs. At the bottom sits the Internal or Physical Level, describing exactly how bytes, B-Plus tree indexes, hashing buckets, and compression actually lay on disk blocks. Two mappings connect these three levels so users never worry about physical disk layout.",
+          "points": [
+            {
+              "text": "1. External Level (View) -> Custom user slices & column hiding",
+              "clarifier": "Many External Views can sit above 1 Conceptual Schema",
               "ink": "blue",
               "annotation": "highlight",
               "highlightPhrase": "External Level"
             },
             {
-              "text": "Conceptual Level -> Global logical design (Tables + Keys + Rules)",
-              "clarifier": "Created by DB Designers; hardware independent!",
+              "text": "2. Conceptual Level (Logical) -> All tables, keys & constraints",
+              "clarifier": "Single global logical blueprint of the whole database",
               "ink": "black",
               "annotation": "none"
             },
             {
-              "text": "Physical Level -> Actual disk blocks, pointers & compression",
-              "clarifier": "DBA optimizes B+ trees & partitions here",
+              "text": "3. Internal Level (Physical) -> Disk blocks, B+ trees & compression",
+              "clarifier": "Lowest layer managing actual OS files & byte offsets",
               "ink": "green",
               "annotation": "box"
             }
           ],
           "diagram": {
             "kind": "layers",
-            "title": "3-Schema Architecture Stack",
+            "title": "ANSI/SPARC 3-Schema Stack",
             "ink": "blue",
             "items": [
-              "1. External Level (Views 1, 2, 3...)",
-              "2. Conceptual Schema (Logical Tables)",
-              "3. Internal / Physical Schema (Disk Blocks)"
+              "1. External Level (Student View / Admin View)",
+              "2. Conceptual Schema (All Tables + Constraints)",
+              "3. Internal / Physical Schema (Disk Blocks & Indexes)"
             ]
           },
           "sideNotes": [
             {
-              "text": "Top MCQ: Physical Independence is EASIER than Logical!",
+              "text": "Exam Rule: Only 1 Conceptual & 1 Internal schema exist!",
               "ink": "red",
-              "position": "corner"
-            },
-            {
-              "text": "Mapping keeps views shielded from disk changes.",
-              "ink": "green",
               "position": "corner"
             }
           ],
           "doubt": {
-            "question": "If I add an index to speed up a slow query, which data independence shields my SQL views?",
-            "teacherReply": "Physical Data Independence! Conceptual schema stays unchanged when storage indexes change."
+            "question": "Can a single database have multiple External Views but only one Conceptual Schema?",
+            "teacherReply": "Yes! Hundreds of role-specific Views map onto ONE unified Conceptual Logical Schema."
           },
-          "durationSec": 20
+          "durationSec": 62
         },
         {
-          "slideId": 2,
-          "topicTag": "Key Hierarchy & NULL Rules",
+          "slideId": 4,
+          "topicTag": "Data Independence (Top Exam Trap!)",
           "examTier": "tier1_icar_ibps",
-          "title": "Keys Decoded: Super vs Candidate vs Foreign",
-          "titleClarifier": "Candidate = Minimal Super Key (No extra fat!)",
+          "title": "Physical vs Logical Data Independence",
+          "titleClarifier": "Modify lower layer WITHOUT breaking upper SQL apps!",
           "slideType": "diagram",
-          "narrationText": "Every ICAR, IBPS SO, and NIC paper asks at least two questions on Database Keys. Keep this ladder crystal clear in your notebook. Any set of columns that uniquely identifies every row is a Super Key, even if it carries extra redundant columns like Roll Number plus Name. Strip away every unnecessary column until removing one more breaks uniqueness, and you get a minimal Candidate Key. Pick one Candidate Key for fast primary lookup: that is your Primary Key, which can NEVER be NULL. All leftover Candidate Keys become Alternate Keys. Finally, a Foreign Key links one table back to a Candidate or Primary Key, and remember the favorite exam trap: a Foreign Key CAN contain NULL values and duplicates unless blocked by NOT NULL!",
+          "narrationText": "Here is the single most frequently asked conceptual pair from Chapter One: Physical Data Independence versus Logical Data Independence. Whenever you modify a schema at one level without forcing rewrites in the level right above it, that is Data Independence. Physical Data Independence means you can move the database to a new NVMe drive, switch from hash indexing to a B-Plus tree, or compress data blocks at the Internal Level without touching the Conceptual tables! Logical Data Independence means you can add a new column like Aadhaar_Hash or split one large table into two normalized tables at the Conceptual Level without breaking existing External View apps! Remember the classic ICAR trap: Logical Data Independence is MUCH HARDER to achieve because application views directly query table columns and structure.",
           "points": [
             {
-              "text": "Super Key = Unique identifier (allows extra columns)",
-              "clarifier": "e.g., {RegNo, Name, Email} is Super, not minimal",
+              "text": "Physical Data Independence = Change storage/indexes -> Conceptual safe!",
+              "clarifier": "e.g., Moving HDD to SSD or adding B+ Tree index (EASIER!)",
               "ink": "blue",
-              "annotation": "none"
-            },
-            {
-              "text": "Candidate Key = Minimal Super Key (Zero redundant cols!)",
-              "clarifier": "Chosen 1 -> Primary Key; Remaining -> Alternate Keys",
-              "ink": "green",
               "annotation": "highlight",
-              "highlightPhrase": "Minimal Super Key"
+              "highlightPhrase": "Physical Data Independence"
             },
             {
-              "text": "Primary Key != NULL  vs  Foreign Key CAN be NULL!",
-              "clarifier": "Entity Integrity forbids PK=NULL; Ref Integrity allows FK=NULL",
+              "text": "Logical Data Independence = Split table/add col -> External Views safe!",
+              "clarifier": "Achieved via Conceptual-to-External View mapping (HARDER!)",
+              "ink": "green",
+              "annotation": "box"
+            },
+            {
+              "text": "Remember: Logical Independence is HARDER than Physical!",
+              "clarifier": "Apps depend heavily on logical table names & column types",
               "ink": "red",
               "annotation": "underline"
             }
           ],
           "diagram": {
             "kind": "table",
-            "title": "Key Comparison Cheat Sheet",
-            "headers": ["Key Type", "Allows NULL?", "Allows Duplicate?"],
+            "title": "Data Independence Exam Matrix",
+            "headers": ["Type", "What Changes?", "Difficulty"],
             "rows": [
-              ["Primary Key", "NEVER (Entity Rule)", "NEVER"],
-              ["Candidate / Alt", "Up to 1 NULL (SQL)", "NEVER"],
-              ["Foreign Key", "YES (Allowed!)", "YES (1-to-Many)"]
+              ["Physical", "File org, Index, SSD, Compression", "Easier to achieve"],
+              ["Logical", "Add/Drop column, Split 1 table->2", "HARDER to achieve"]
             ],
-            "highlightRow": 2
+            "highlightRow": 1
           },
           "sideNotes": [
             {
-              "text": "GATE Formula: If 1 attr A is only CK -> 2^(n-1) Super Keys!",
+              "text": "Trick: Change Physical -> Physical Indep; Change Logical -> Logical Indep!",
               "ink": "red",
               "position": "corner"
             }
           ],
-          "durationSec": 20
+          "durationSec": 62
         },
         {
-          "slideId": 3,
-          "topicTag": "Tier 1–2 Exam PYQ Check",
+          "slideId": 5,
+          "topicTag": "Schema vs Instance & Metadata",
+          "examTier": "foundation",
+          "title": "Schema vs Instance + Data Dictionary",
+          "titleClarifier": "Schema = Variable Declaration  |  Instance = Runtime Value",
+          "slideType": "concept",
+          "narrationText": "Students often mix up Schema and Instance under exam time pressure, so lock this simple programming analogy in your notes. Think of a C or Java variable declaration like int age. That structure, int age, is the Database Schema: the overall blueprint of table names, column names, and data types, which rarely changes. Meanwhile, the value currently stored inside age—say 24 right now and 25 next year—is the Database Instance or Snapshot, which changes every millisecond as rows are inserted, updated, or deleted! Where does the DBMS store the schema itself? Inside the System Catalog or Data Dictionary, which holds Metadata—literally 'data about data', such as table constraints, index locations, and user privileges.",
+          "points": [
+            {
+              "text": "Database Schema = Logical Blueprint / Structure (Rarely changes)",
+              "clarifier": "Like `CREATE TABLE Student(...)` — fixed architecture",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "Database Schema"
+            },
+            {
+              "text": "Database Instance = Snapshot of rows at moment t (Changes constantly)",
+              "clarifier": "Every INSERT/UPDATE/DELETE creates a new valid instance",
+              "ink": "green",
+              "annotation": "none"
+            },
+            {
+              "text": "Data Dictionary (System Catalog) = Stores Metadata ('Data about Data')",
+              "clarifier": "Stores column types, constraints, foreign keys & permissions",
+              "ink": "black",
+              "annotation": "box"
+            }
+          ],
+          "sideNotes": [
+            {
+              "text": "MCQ Keyword: 'Metadata' ALWAYS maps to Data Dictionary!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 58
+        },
+        {
+          "slideId": 6,
+          "topicTag": "DBMS Languages (DDL, DML, DCL, TCL)",
+          "examTier": "tier1_icar_ibps",
+          "title": "DBMS Languages: DDL vs DML vs DCL vs TCL",
+          "titleClarifier": "Procedural DML (HOW) vs Non-Procedural DML (WHAT)",
+          "slideType": "diagram",
+          "narrationText": "Next, look at the four SQL sub-languages tested repeatedly in IT exams. DDL, Data Definition Language, builds and alters the Schema itself using CREATE, ALTER, DROP, and TRUNCATE—remember DDL commands auto-commit immediately and update the Data Dictionary! DML, Data Manipulation Language, reads and modifies row Instances via SELECT, INSERT, UPDATE, and DELETE. Notice DML splits into two sub-types: Procedural DML tells the system WHAT data AND HOW to fetch it step-by-step, like Relational Algebra or PL/SQL cursors; Declarative or Non-Procedural DML tells ONLY WHAT data you want, like standard SQL SELECT! Finally, DCL controls security via GRANT and REVOKE, while TCL controls transactions via COMMIT, ROLLBACK, and SAVEPOINT.",
+          "points": [
+            {
+              "text": "DDL (CREATE, ALTER, DROP, TRUNCATE) -> Modifies Schema & Auto-Commits!",
+              "clarifier": "Writes metadata directly into System Data Dictionary",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "Auto-Commits"
+            },
+            {
+              "text": "DML (SELECT, INSERT, UPDATE, DELETE) -> Procedural vs Declarative",
+              "clarifier": "SQL = Non-Procedural (WHAT); Rel Algebra = Procedural (HOW)",
+              "ink": "black",
+              "annotation": "none"
+            },
+            {
+              "text": "DCL (GRANT / REVOKE)  &  TCL (COMMIT / ROLLBACK / SAVEPOINT)",
+              "clarifier": "Security privileges vs Transaction Undo/Save boundaries",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "SQL Command Classification Trap Check",
+            "headers": ["Sub-Language", "Key Commands", "Target"],
+            "rows": [
+              ["DDL", "CREATE, ALTER, DROP, TRUNCATE", "Table Schema"],
+              ["DML", "SELECT, INSERT, UPDATE, DELETE", "Row Data"],
+              ["DCL / TCL", "GRANT, REVOKE / COMMIT, ROLLBACK", "Access / Txns"]
+            ],
+            "highlightRow": 0
+          },
+          "sideNotes": [
+            {
+              "text": "Classic Trap: TRUNCATE is DDL (NOT DML like DELETE)!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 62
+        },
+        {
+          "slideId": 7,
+          "topicTag": "Database Users & DBA Role",
+          "examTier": "foundation",
+          "title": "4 Types of DB Users & What the DBA Actually Does",
+          "titleClarifier": "Directly links Unit 3 (DBMS) to Unit 9 (ICAR DBA)",
+          "slideType": "concept",
+          "narrationText": "Examiners also love asking who interacts with the DBMS at which level. Naive or Parametric End Users—like a railway ticket clerk or ATM user—only click pre-built forms without writing a single line of SQL. Application Programmers write backend C++, Java, or Python code wrapping SQL queries. Sophisticated Users—such as data analysts and scientists—write raw ad-hoc SQL queries directly against the engine. And at the top sits the Database Administrator, or DBA, who holds central control over schema definitions, storage structures, access authorization via GRANT and REVOKE, physical backups, and query performance tuning.",
+          "points": [
+            {
+              "text": "Naive / Parametric Users -> Run fixed canned forms (ATM, Ticket Clerk)",
+              "clarifier": "Zero SQL knowledge needed; interacts via GUI apps",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "Sophisticated Users -> Analysts writing direct SQL / OLAP queries",
+              "clarifier": "Contrast with Application Programmers building backend code",
+              "ink": "black",
+              "annotation": "none"
+            },
+            {
+              "text": "DBA -> Controls Schema, Storage, Security (GRANT), Backup & Tuning",
+              "clarifier": "Uses Privileged DDL & DCL commands to protect DB health",
+              "ink": "green",
+              "annotation": "highlight",
+              "highlightPhrase": "DBA"
+            }
+          ],
+          "sideNotes": [
+            {
+              "text": "ICAR Unit 9 covers DBA duties in full detail in Lecture 7!",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 56
+        },
+        {
+          "slideId": 8,
+          "topicTag": "Relational Model Vocabulary",
+          "examTier": "tier1_icar_ibps",
+          "title": "Relational Terms: Tuple, Degree, Cardinality & Domain",
+          "titleClarifier": "Degree = Columns  |  Cardinality = Rows (Don't Swap!)",
+          "slideType": "diagram",
+          "narrationText": "Before diving into Keys, make sure you never confuse Degree and Cardinality—an easy three-mark gift in technical MCQs! In E.F. Codd's Relational Model, a Table is formally called a Relation. A single Row is a Tuple, and a Column is an Attribute. The total number of Attributes or Columns in a table is its Degree, whereas the total number of Tuples or Rows currently inside the table is its Cardinality! Remember the simple memory trick: 'D' in Degree goes with columns/Design (fixed), while 'C' in Cardinality Counts current rows (changes constantly). Also remember: every cell in a strict relation must be Atomic, and because a Relation is a mathematical Set, row order and column order do NOT matter, and completely identical duplicate rows are forbidden!",
+          "points": [
+            {
+              "text": "Relation = Table  |  Tuple = Row  |  Attribute = Column",
+              "clarifier": "Domain = Permitted pool of atomic values for an attribute",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "Degree = Number of Columns  vs  Cardinality = Number of Rows",
+              "clarifier": "Trick: INSERT changes Cardinality; ALTER TABLE changes Degree!",
+              "ink": "red",
+              "annotation": "highlight",
+              "highlightPhrase": "Degree = Number of Columns"
+            },
+            {
+              "text": "Pure Relation Properties: Atomic Cells, Unordered Rows, No Duplicates",
+              "clarifier": "NULL represents 'Unknown' or 'Not Applicable' — NOT zero/space!",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "code_trace",
+            "title": "Quick Schema Inspection",
+            "items": [
+              "Table: ICAR_CANDIDATE(RollNo, Name, Email, Branch)",
+              "-> Attributes = 4  =>  Degree = 4",
+              "-> Suppose 1,250 students applied => Cardinality = 1250",
+              "-> Add 'Phone' col via ALTER => New Degree = 5!"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "NULL != 0 and NULL != '' (Empty String) in SQL!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 62
+        },
+        {
+          "slideId": 9,
+          "topicTag": "Super Key vs Candidate Key",
+          "examTier": "tier1_icar_ibps",
+          "title": "Super Key vs Candidate Key: Removing Extra Fat",
+          "titleClarifier": "Every Candidate Key is a Super Key — Converse is FALSE!",
+          "slideType": "diagram",
+          "narrationText": "Now let us master the Key Hierarchy cleanly so zero MCQ traps ever catch you. Start at the top with a Super Key: ANY combination of one or more columns that uniquely identifies every row in a table. Suppose our Student table has RollNo, AadhaarNo, Email, and Name. RollNo alone is unique, so {RollNo} is a Super Key. Adding Name gives {RollNo, Name}—still unique, so STILL a Super Key! Even putting all columns together {RollNo, AadhaarNo, Email, Name} is a Super Key! Now ask: what happens if we strip away redundant fat? Remove Name from {RollNo, Name}, and RollNo STILL identifies every row cleanly! Keep stripping until removing ANY single column breaks uniqueness. That minimal, fat-free set is a Candidate Key! Here {RollNo}, {AadhaarNo}, and {Email} are three separate Candidate Keys!",
+          "points": [
+            {
+              "text": "Super Key (SK) = Any column set uniquely identifying every tuple",
+              "clarifier": "Max possible SK? All attributes combined is ALWAYS a Super Key!",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "Candidate Key (CK) = MINIMAL Super Key (No proper subset is SK!)",
+              "clarifier": "Remove any 1 column from CK -> loses uniqueness immediately",
+              "ink": "green",
+              "annotation": "highlight",
+              "highlightPhrase": "MINIMAL Super Key"
+            },
+            {
+              "text": "Every Candidate Key IS a Super Key (Every CK ⊂ SK; Converse FALSE!)",
+              "clarifier": "e.g., {RollNo, Name} is Super Key, NOT Candidate Key!",
+              "ink": "red",
+              "annotation": "underline"
+            }
+          ],
+          "diagram": {
+            "kind": "flowchart",
+            "title": "Test: Is Set K a Candidate Key?",
+            "ink": "blue",
+            "items": [
+              "1. Check Uniqueness: Does K uniquely identify all rows?",
+              "2. Check Minimality: Drop each attribute in K one by one",
+              "3. If ANY smaller subset is still unique -> NOT CK (just SK)!",
+              "4. If NO proper subset is unique -> Confirmed Candidate Key!"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "A table can have MULTIPLE Candidate Keys (e.g., RollNo, Email).",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 64
+        },
+        {
+          "slideId": 10,
+          "topicTag": "Primary, Alternate & Composite Keys",
+          "examTier": "foundation",
+          "title": "Primary Key vs Alternate Key vs Composite Key",
+          "titleClarifier": "1 Primary Key + All Other Candidate Keys = Alternate Keys",
+          "slideType": "diagram",
+          "narrationText": "Once you find all Candidate Keys of a table, the remaining key definitions fall right into place. The database designer picks ONE Candidate Key to act as the main lookup handle—typically the shortest, never-changing integer column like RollNo. That chosen winner is the Primary Key! Every OTHER Candidate Key that lost the election—such as AadhaarNo or Email—is called an Alternate Key or Secondary Key! Remember this exact equation: Number of Alternate Keys equals Number of Candidate Keys minus one. What if no single column alone is unique—like Order_ID plus Product_ID inside an OrderItems table? Then two or more columns team up together as ONE Candidate or Primary Key, called a Composite Key! And what is a Prime Attribute? Any single column belonging to ANY Candidate Key—vital later in Normalization!",
+          "points": [
+            {
+              "text": "Primary Key (PK) = Chosen 1 Candidate Key (Unique + Strictly NOT NULL)",
+              "clarifier": "Only 1 Primary Key allowed per table",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "Strictly NOT NULL"
+            },
+            {
+              "text": "Alternate Key = Remaining Candidate Keys (CK_count - 1)",
+              "clarifier": "Enforced using SQL UNIQUE constraint",
+              "ink": "green",
+              "annotation": "none"
+            },
+            {
+              "text": "Composite Key = Key made of >= 2 attributes; Prime Attr = Member of ANY CK",
+              "clarifier": "Non-Prime Attribute = Column absent from EVERY Candidate Key",
+              "ink": "black",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "table",
+            "title": "Student Table Key Roles",
+            "headers": ["Column Set", "Role", "Prime Attribute?"],
+            "rows": [
+              ["{RollNo}", "Primary Key (Chosen CK)", "RollNo = Prime"],
+              ["{Email}", "Alternate Key (Other CK)", "Email = Prime"],
+              ["{Name}", "Not Unique", "Name = Non-Prime"]
+            ],
+            "highlightRow": 1
+          },
+          "sideNotes": [
+            {
+              "text": "Prime Attr counts across ALL CKs, not just Primary Key!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "doubt": {
+            "question": "If {RollNo} is Primary Key and {Email} is Alternate Key, is Email a Prime or Non-Prime attribute?",
+            "teacherReply": "PRIME! An attribute inside ANY Candidate Key (even Alternate Keys) is a Prime Attribute."
+          },
+          "durationSec": 64
+        },
+        {
+          "slideId": 11,
+          "topicTag": "Foreign Key & Integrity Constraints",
+          "examTier": "tier1_icar_ibps",
+          "title": "Foreign Key, Referential Integrity & NULL Trap",
+          "titleClarifier": "FK links to Parent PK/UNIQUE • FK CAN be NULL & Duplicate!",
+          "slideType": "diagram",
+          "narrationText": "Now lock down the Foreign Key rules—every competitive paper tests Referential Integrity! A Foreign Key in a Child table, like Dept_ID inside Employee, points to a Primary Key or Candidate Key inside a Parent table, like Department. Notice three huge rules! First, Entity Integrity says a Primary Key can NEVER be NULL. Second, Referential Integrity says every non-NULL Foreign Key value MUST already exist in the Parent table, OR be NULL (for instance, a new trainee not yet assigned a department!). Yes: Foreign Keys CAN repeat duplicates AND CAN be NULL! Third, what happens if you try to DELETE a Parent row that children still point to? By default DBMS rejects it (RESTRICT), unless you specify ON DELETE CASCADE to wipe matching children too, or ON DELETE SET NULL to safely unlink them!",
+          "points": [
+            {
+              "text": "Entity Integrity -> Primary Key CANNOT contain NULL anywhere",
+              "clarifier": "Even inside a Composite PK, NO component column may be NULL",
+              "ink": "blue",
+              "annotation": "none"
+            },
+            {
+              "text": "Referential Integrity -> FK value MUST match Parent PK/CK OR be NULL!",
+              "clarifier": "Foreign Key ALLOWS both Duplicate values and NULLs!",
+              "ink": "red",
+              "annotation": "highlight",
+              "highlightPhrase": "ALLOWS both Duplicate values and NULLs"
+            },
+            {
+              "text": "Parent Delete Actions: RESTRICT (Default) | CASCADE | SET NULL",
+              "clarifier": "CASCADE deletes child rows automatically; SET NULL clears FK",
+              "ink": "green",
+              "annotation": "box"
+            }
+          ],
+          "diagram": {
+            "kind": "code_trace",
+            "title": "SQL Integrity Example",
+            "items": [
+              "CREATE TABLE Dept (did INT PRIMARY KEY, dname TEXT);",
+              "CREATE TABLE Emp (eid INT PRIMARY KEY, did INT,",
+              "  FOREIGN KEY (did) REFERENCES Dept(did)",
+              "  ON DELETE SET NULL ON UPDATE CASCADE);"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Self-Referencing FK: Emp(mgr_id) -> Emp(eid) is 100% valid!",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 64
+        },
+        {
+          "slideId": 12,
+          "topicTag": "Worked Numerical Formulas",
           "examTier": "tier2_net_nic",
-          "title": "Ch 01 PYQ Drill: Independence & Super Keys",
-          "titleClarifier": "ICAR +3/-1 Accuracy Check — No Blind Guessing!",
+          "title": "Hand-Trace: Counting Super Keys Fast",
+          "titleClarifier": "Single CK Formula: 2^(n - k)  |  2 CKs: Inclusion-Exclusion!",
+          "slideType": "diagram",
+          "narrationText": "Let us work out the exact Super Key counting formulas in Black pen so numerical questions take under fifteen seconds! Case One: Suppose relation R has n total attributes, and there is ONE single Candidate Key of size k attributes. Every Super Key MUST keep all k attributes fixed inside it, leaving n minus k remaining optional attributes that can either be included or excluded—giving exactly two to the power n minus k Super Keys! Case Two: What if R has TWO disjoint Candidate Keys A and B, each of size one, in an n-attribute table? Apply Inclusion-Exclusion! Super Keys containing A equals two to the power n minus one. Super Keys containing B equals two to the power n minus one. Subtract Super Keys containing BOTH A and B together—two to the power n minus two—to avoid double counting!",
+          "points": [
+            {
+              "text": "1 Candidate Key (size k) in n-attr table => 2^(n - k) Super Keys",
+              "clarifier": "Example: n=6, CK={A,B} (k=2) => 2^(6-2) = 2^4 = 16 Super Keys!",
+              "ink": "black",
+              "annotation": "highlight",
+              "highlightPhrase": "2^(n - k)"
+            },
+            {
+              "text": "2 Disjoint 1-Attr Keys {A} & {B} => 2^(n-1) + 2^(n-1) - 2^(n-2)",
+              "clarifier": "Example: n=4, CKs={A},{B} => 8 + 8 - 4 = 12 Super Keys!",
+              "ink": "blue",
+              "annotation": "box"
+            },
+            {
+              "text": "Never subtract 1 unless question explicitly says 'Proper Super Keys'!",
+              "clarifier": "Candidate Key itself IS counted inside Super Keys",
+              "ink": "red",
+              "annotation": "underline"
+            }
+          ],
+          "diagram": {
+            "kind": "code_trace",
+            "title": "Worked Example: R(A,B,C,D), CKs = {A}, {BC}",
+            "items": [
+              "Total Attrs n = 4 | Keys: K1={A} (size 1), K2={BC} (size 2)",
+              "SK(A) = 2^(4-1) = 8  |  SK(BC) = 2^(4-2) = 4",
+              "SK(A U BC = ABC) = 2^(4-3) = 2  (Overlap!)",
+              "Total Super Keys = 8 + 4 - 2 = 10 Super Keys!"
+            ]
+          },
+          "sideNotes": [
+            {
+              "text": "Notice K1 union K2 = {A,B,C} has size 3 -> 2^(4-3) = 2!",
+              "ink": "green",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 66
+        },
+        {
+          "slideId": 13,
+          "topicTag": "ICAR Pattern (+3/-1) Drill #1",
+          "examTier": "tier1_icar_ibps",
+          "title": "Practice Drill #1: Data Independence Check",
+          "titleClarifier": "ICAR Pattern (+3 / -1) — Read Every Word Carefully!",
           "slideType": "quiz",
-          "narrationText": "Let us test Chapter One right now with a classic UGC NET and GATE counting trap! Suppose a relation R has five attributes: A, B, C, D, and E, and attribute A alone is the ONLY Candidate Key. How many distinct Super Keys exist in relation R? Take five seconds and lock your answer in the comments. Three, two, one! Every Super Key MUST include A, and for the remaining four attributes B, C, D, E, each can either be present or absent. Two to the power four equals sixteen Super Keys — Option C! Remember: two to the power n minus size of single key!",
+          "narrationText": "Time for four exam-level practice drills under ICAR Paper-Two rules: plus three if right, minus one if wrong! Question One: A DBA reorganizes how Employee records sit on disk by replacing a heap file with a B-Plus tree index on Emp_ID, without changing any table columns or breaking any user SQL reports. Which capability allows this seamlessly? Take five seconds to lock your answer! Three, two, one! Replacing heap files with a B-Plus tree modifies the Internal Physical Schema while shielding the Conceptual Schema—that is Physical Data Independence, Option B!",
           "points": [],
           "sideNotes": [
             {
-              "text": "ICAR Trap: Do not answer 2^5 - 1 = 31!",
-              "ink": "red",
-              "position": "corner"
-            },
-            {
-              "text": "Subset MUST contain A completely!",
+              "text": "Index/Storage change -> ALWAYS Physical Independence!",
               "ink": "green",
               "position": "corner"
             }
           ],
           "quiz": {
-            "question": "Relation R(A,B,C,D,E) has ONLY candidate key {A}. Total number of Super Keys of R is:",
+            "question": "Replacing a heap file with a B+ Tree index on disk without affecting conceptual table definitions demonstrates:",
             "options": [
-              "31",
-              "15",
-              "16 (2^(5-1))",
-              "5"
+              "Logical Data Independence",
+              "Physical Data Independence",
+              "View Isolation Independence",
+              "Referential Integrity"
             ],
-            "correctIndex": 2,
-            "trapNote": "A must be inside every Super Key; remaining 4 attributes yield 2^4 = 16 subsets (incl. {A} itself!).",
+            "correctIndex": 1,
+            "trapNote": "Physical Data Independence shields Conceptual Schema from storage/index/hardware changes; Logical shields Views from table schema edits.",
             "countdownSec": 5
           },
-          "durationSec": 18
+          "durationSec": 48
+        },
+        {
+          "slideId": 14,
+          "topicTag": "ICAR Pattern (+3/-1) Drill #2",
+          "examTier": "tier1_icar_ibps",
+          "title": "Practice Drill #2: Foreign Key & Integrity Trap",
+          "titleClarifier": "Don't Let 'NOT NULL' Assumptions Cost You -1 Mark!",
+          "slideType": "quiz",
+          "narrationText": "Drill Number Two! Which statement about Relational Database Keys and Integrity Constraints is completely TRUE? Check all four options carefully in five seconds! Three, two, one! Let us eliminate traps: Option A is wrong because a Foreign Key CAN be NULL unless explicitly declared NOT NULL. Option B is wrong because a Primary Key NEVER accepts NULL. Option D is wrong because Foreign Keys allow duplicate values in one-to-many links. So Option C is 100 percent TRUE: a Foreign Key in a child table can point to either a Primary Key or a UNIQUE Candidate Key in the parent table!",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "SQL allows: REFERENCES Parent(unique_email_col)!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "Which statement regarding Relational Keys is ALWAYS TRUE?",
+            "options": [
+              "A Foreign Key can never contain NULL values",
+              "A Primary Key allows exactly one NULL value",
+              "A Foreign Key may reference a UNIQUE Candidate Key in the parent table",
+              "A Foreign Key cannot contain duplicate values"
+            ],
+            "correctIndex": 2,
+            "trapNote": "FK can hold NULLs & duplicates, and in standard SQL it can reference ANY UNIQUE/Candidate Key, not strictly PK!",
+            "countdownSec": 5
+          },
+          "durationSec": 50
+        },
+        {
+          "slideId": 15,
+          "topicTag": "ICAR Pattern (+3/-1) Drill #3",
+          "examTier": "tier2_net_nic",
+          "title": "Practice Drill #3: Inclusion-Exclusion Super Keys",
+          "titleClarifier": "Apply the Slide 12 Worked Formula — 5 Seconds!",
+          "slideType": "quiz",
+          "narrationText": "Drill Number Three tests our Slide Twelve Inclusion-Exclusion counting formula! Relation R has five attributes P, Q, R, S, T and TWO Candidate Keys: {P} and {Q}. How many total distinct Super Keys exist in relation R? Calculate fast in five seconds! Three, two, one! Super Keys with P equals two to the power four, sixteen. Super Keys with Q equals sixteen. Subtract Super Keys containing both P and Q together: two to the power three, eight! Sixteen plus sixteen minus eight equals twenty-four Super Keys — Option B!",
+          "points": [],
+          "sideNotes": [
+            {
+              "text": "16 + 16 - 8 = 24! Never forget subtracting the overlap!",
+              "ink": "red",
+              "position": "corner"
+            }
+          ],
+          "quiz": {
+            "question": "Relation R(P,Q,R,S,T) has exactly two Candidate Keys: {P} and {Q}. Total Super Keys of R is:",
+            "options": [
+              "32",
+              "24",
+              "16",
+              "23"
+            ],
+            "correctIndex": 1,
+            "trapNote": "2^(5-1) + 2^(5-1) - 2^(5-2) = 16 + 16 - 8 = 24. (32 forgets inclusion-exclusion overlap {P,Q}!)",
+            "countdownSec": 5
+          },
+          "durationSec": 50
+        },
+        {
+          "slideId": 16,
+          "topicTag": "Ch 01 Cheat Sheet & Homework",
+          "examTier": "foundation",
+          "title": "1-Page Revision Sheet + Homework Question",
+          "titleClarifier": "Comment Your Answer Below & Subscribe for Lecture 2!",
+          "slideType": "summary",
+          "narrationText": "Amazing work completing Lecture One! Screenshot or download the printable revision notes for these four golden takeaways: One, ANSI-SPARC uses External, Conceptual, and Internal levels—Physical Data Independence is easier than Logical. Two, DDL modifies schemas and auto-commits, whereas DML modifies row instances. Three, Degree counts columns while Cardinality counts rows. Four, Candidate Keys are minimal Super Keys; Primary Key forbids NULL, while Foreign Key allows both NULLs and duplicates! Here is your homework challenge for the comments: If a table R has four attributes A, B, C, D and {A, B} is the ONLY Candidate Key, how many Super Keys exist? Drop your answer below, hit Like if this handwritten style clicked for you, and subscribe so you do not miss Lecture Two: ER Diagrams and Minimum Table Reduction!",
+          "points": [
+            {
+              "text": "Physical Indep (Easier: storage/index) vs Logical Indep (Harder: cols/tables)",
+              "clarifier": "DDL (TRUNCATE/CREATE) = Auto-Commit Schema | DML = Row Instances",
+              "ink": "blue",
+              "annotation": "highlight",
+              "highlightPhrase": "Physical Indep"
+            },
+            {
+              "text": "Degree = Columns  |  Cardinality = Rows  |  CK = Minimal Super Key",
+              "clarifier": "Alternate Keys = CK - 1 | Prime Attr = Member of ANY CK",
+              "ink": "green",
+              "annotation": "box"
+            },
+            {
+              "text": "HOMEWORK: R(A,B,C,D) has ONLY CK={A,B}. How many Super Keys?",
+              "clarifier": "Comment your exact answer below (Hint: 2^(n-k))!",
+              "ink": "red",
+              "annotation": "underline"
+            }
+          ],
+          "sideNotes": [
+            {
+              "text": "Next Class (#2): ER Diagrams & Minimum Table Count Tricks!",
+              "ink": "blue",
+              "position": "corner"
+            }
+          ],
+          "durationSec": 58
         }
       ]
     },

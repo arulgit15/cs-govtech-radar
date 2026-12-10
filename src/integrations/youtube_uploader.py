@@ -269,8 +269,11 @@ def _iso_duration_sec(dur: str) -> int:
     return int(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60 + int(m.group(3) or 0)
 
 
-def count_today_uploads_by_type() -> tuple[int, int]:
-    """Return (longs_today, shorts_today) uploaded today (IST) on the channel."""
+_CLASS_SERIES_PREFIXES = ("icar t4 it", "icar asrb it", "icar paper-ii")
+
+
+def count_today_uploads_by_type(exclude_class_series: bool = True) -> tuple[int, int]:
+    """Return (longs_today, shorts_today) uploaded today (IST) for live job slots."""
     yt = get_youtube_service()
     if not yt:
         return 0, 0
@@ -280,7 +283,7 @@ def count_today_uploads_by_type() -> tuple[int, int]:
         if not items:
             return 0, 0
         uploads_pl = items[0]["contentDetails"]["relatedPlaylists"]["uploads"]
-        pl_resp = yt.playlistItems().list(part="snippet,contentDetails", playlistId=uploads_pl, maxResults=20).execute()
+        pl_resp = yt.playlistItems().list(part="snippet,contentDetails", playlistId=uploads_pl, maxResults=25).execute()
         ist_today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
         today_ids: list[str] = []
         for it in pl_resp.get("items", []):
@@ -297,7 +300,9 @@ def count_today_uploads_by_type() -> tuple[int, int]:
         longs = 0
         shorts = 0
         for v in v_resp.get("items", []):
-            title = str(v.get("snippet", {}).get("title", "")).lower()
+            title = str(v.get("snippet", {}).get("title", "")).lower().strip()
+            if exclude_class_series and any(title.startswith(p) for p in _CLASS_SERIES_PREFIXES):
+                continue
             dur_s = _iso_duration_sec(str(v.get("contentDetails", {}).get("duration", "")))
             if "#shorts" in title or (0 < dur_s <= 65):
                 shorts += 1
@@ -307,6 +312,33 @@ def count_today_uploads_by_type() -> tuple[int, int]:
     except Exception as exc:
         logger.warning("Could not check today's upload breakdown: %s", exc)
         return 0, 0
+
+
+def count_today_icar_class_uploads() -> int:
+    """Count ICAR IT class videos uploaded today (IST) independently of live job uploads."""
+    yt = get_youtube_service()
+    if not yt:
+        return 0
+    try:
+        ch_resp = yt.channels().list(part="contentDetails", mine=True).execute()
+        items = ch_resp.get("items", [])
+        if not items:
+            return 0
+        uploads_pl = items[0]["contentDetails"]["relatedPlaylists"]["uploads"]
+        pl_resp = yt.playlistItems().list(part="snippet,contentDetails", playlistId=uploads_pl, maxResults=25).execute()
+        ist_today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+        count = 0
+        for it in pl_resp.get("items", []):
+            pub = it["snippet"].get("publishedAt", "")
+            title = str(it["snippet"].get("title", "")).lower().strip()
+            if pub and any(title.startswith(p) for p in _CLASS_SERIES_PREFIXES):
+                dt_ist = datetime.fromisoformat(pub.replace("Z", "+00:00")).astimezone(timezone(timedelta(hours=5, minutes=30))).date()
+                if dt_ist == ist_today:
+                    count += 1
+        return count
+    except Exception as exc:
+        logger.warning("Could not check today's ICAR class count: %s", exc)
+        return 0
 
 
 def count_today_channel_uploads() -> int:

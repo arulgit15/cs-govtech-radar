@@ -82,3 +82,20 @@ def test_dbms_dba_7chapter_curriculum_and_workbook():
     assert wb is not None and wb.exists()
     wb_text = wb.read_text(encoding="utf-8")
     assert "Ch 04:" in wb_text and "Ch 07:" in wb_text and "REDO T1 and UNDO T2" in wb_text
+
+
+def test_captions_srt_and_scheduler_isolation(tmp_path):
+    from course_studio.scripts.build_class import _build_caption_cues_for_slide, write_srt_captions
+    from course_studio.scripts.class_scheduler import load_catalog, pick_next_class_entry
+
+    cues = _build_caption_cues_for_slide("Welcome to ICAR Paper Two DBMS Lecture One today.", 0.0, 10.0, words_per_cue=4)
+    assert len(cues) >= 2 and cues[0]["startSec"] >= 0.0
+    srt = write_srt_captions(cues, tmp_path / "test.srt")
+    assert srt.exists() and "00:00:00," in srt.read_text(encoding="utf-8")
+
+    cat = load_catalog()
+    assert len(cat["videos"]) >= 31
+    first = pick_next_class_entry(cat, existing_titles=set(), uploaded_ids=set())
+    assert first is not None and first["video_id"] == "ICAR-IT-01"
+    second = pick_next_class_entry(cat, existing_titles={first["title"].lower()}, uploaded_ids=set())
+    assert second is not None and second["video_id"] == "ICAR-IT-02"

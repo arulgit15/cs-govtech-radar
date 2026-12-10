@@ -1,0 +1,8 @@
+# Unit 1: Operating Systems — ICAR ASRB T-3/T-4 IT Paper-II Verified Syllabus
+**Authoritative References:** Silberschatz *Operating System Concepts*; Tanenbaum *Modern Operating Systems*
+
+1. **Process Management & Threads:** Process lifecycle (New, Ready, Running, Waiting, Terminated), PCB fields (PID, PC, Registers, Accounting), Context Switching overhead, User-level vs Kernel-level threads, Multithreading models (Many-to-One, One-to-One, Many-to-Many).
+2. **CPU Scheduling Numericals:** Burst time, Arrival time, Completion time, Turnaround time (`CT - AT`), Waiting time (`TAT - BT`), Response time. Algorithms: FCFS (Convoy Effect), SJF, SRTF (preemptive), Priority (Starvation + Aging fix), Round Robin (Time Quantum sensitivity), Multilevel Feedback Queue.
+3. **Synchronization & IPC:** Pipes, Shared Memory, Message Passing, Race Condition, Critical Section requirements (Mutual Exclusion, Progress, Bounded Waiting), Mutex vs Binary/Counting Semaphore (`wait()/P` and `signal()/V`), Producer-Consumer, Readers-Writers, Dining Philosophers.
+4. **Deadlocks:** 4 Coffman Conditions (Mutual Exclusion, Hold & Wait, No Preemption, Circular Wait), Resource Allocation Graph (Single-instance cycle = Deadlock; Multi-instance cycle = Necessary not sufficient), Banker's Algorithm (`Need = Max - Allocation`), Safe Sequence & Recovery.
+5. **Memory, Device, File & Distributed OS:** Internal vs External Fragmentation, Paging (TLB, Effective Access Time `EAT`), Segmentation, Virtual Memory & Demand Paging, Page Replacement (FIFO + Belady's Anomaly, Optimal, LRU), Thrashing (Working Set). Disk Scheduling (`FCFS, SSTF, SCAN, C-SCAN, LOOK`), File Allocation (`Contiguous, Linked, Indexed/Inode`), Distributed OS & RPC.

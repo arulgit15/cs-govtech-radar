@@ -1,0 +1,8 @@
+# Unit 5: Data Structures & Programming (C++, Java, Python) — ICAR Paper-II Syllabus
+**Authoritative References:** Cormen *CLRS*; `cppreference.com`; Oracle Java Docs; `docs.python.org`
+
+1. **C++ Programming & OOP:** Pointers, pointer arithmetic, references vs pointers, dynamic memory (`new`/`delete`), File I/O (`ifstream/ofstream`), Encapsulation, Inheritance (Diamond problem + Virtual Base Class), Polymorphism (Function overloading vs Virtual overriding / vtable), Friend functions.
+2. **Java Core:** JVM/JRE/JDK bytecode execution, `final` vs `finally` vs `finalize`, `Abstract Class` vs `Interface` (Multiple inheritance via interfaces), Checked vs Unchecked Exceptions, Collections (`ArrayList`, `LinkedList`, `HashMap`, `HashSet`).
+3. **Python Programming:** Mutable (`list, dict, set`) vs Immutable (`int, str, tuple`), Slicing `[start:stop:step]`, List comprehensions, `is` vs `==`, File handling (`with open`), OOP (`self`, `__init__`), shallow vs deep copy.
+4. **Linear Data Structures:** Arrays (Row-major vs Column-major address math), Strings, Singly/Doubly/Circular Linked Lists (`O(1)` head insert vs `O(n)` search). Stacks (Infix-to-Postfix conversion, Postfix evaluation, Function Call Stack), Queues (`Circular Queue (rear+1)%N == front`, Deque, Priority Queue).
+5. **Trees, Graphs & Algorithms:** Binary Trees (`n` nodes -> `n+1` NULL pointers), Traversals (Pre/In/Post/Level), BST (`O(h)`), AVL Rotations (LL, RR, LR, RL), Heaps (`O(log n)` insert/extract), Graphs (Adjacency Matrix vs List, BFS using Queue, DFS using Stack, Dijkstra, Kruskal/Prim MST). Sorting/Searching Time & Space Complexity table (`Binary Search O(log n)`, `Merge O(n log n)`, `Quick O(n log n) avg / O(n^2) worst`, `Heap O(n log n)`).

@@ -1,0 +1,2227 @@
+{
+  "examName": "ICAR ASRB T-3 / T-4 (IT Paper-II \u2022 300 Marks)",
+  "subjectName": "Unit 3: DBMS \u2022 Lecture 1",
+  "chapterTitle": "3-Schema Architecture, Independence & Keys",
+  "chapterSlug": "ch_01_arch_and_keys",
+  "fps": 30,
+  "slides": [
+    {
+      "slideId": 1,
+      "topicTag": "Exam Scope & Real-World Hook",
+      "examTier": "foundation",
+      "title": "Why DBMS Exists (Zero-to-One Hook)",
+      "titleClarifier": "ICAR Paper-II: +3 Correct / -1 Wrong (No Interview!)",
+      "slideType": "concept",
+      "narrationText": "Welcome to Lecture One of our dedicated ICAR ASRB T-3 and T-4 Information Technology Paper-Two series! Remember how final selection works: Paper-Two carries three hundred marks across one hundred technical questions, with plus three for every correct answer and minus one for every wrong guess. There is NO personal interview, so every conceptual mark you lock here directly builds your merit rank. Today we start Unit Three, Database Management Systems, from zero to exam mastery in fifteen-plus minutes. Before touching SQL or keys, ask yourself one simple question: why did software engineers abandon storing data in plain text files or Excel spreadsheets? Because when fifty clerks edit student admission files at the same time, plain files create duplicate copies, broken totals, zero access security, and total data loss if power fails mid-write.",
+      "points": [
+        {
+          "text": "ICAR Mains Paper-II = 100 Qs | 300 Marks (+3 / -1 Negative!)",
+          "clarifier": "100% Merit Rank from Paper-II \u2014 protect every mark!",
+          "ink": "red",
+          "annotation": "highlight",
+          "highlightPhrase": "300 Marks",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "Plain File System fails at Redundancy, Concurrency & Security",
+          "clarifier": "2 files storing same address -> update 1, other becomes stale!",
+          "ink": "blue",
+          "annotation": "none",
+          "revealAtSec": 15.35
+        },
+        {
+          "text": "DBMS = Single Centralized Engine enforcing ACID & Rules",
+          "clarifier": "Multiple apps share clean, consistent, concurrent data",
+          "ink": "green",
+          "annotation": "box",
+          "revealAtSec": 30.3
+        }
+      ],
+      "sideNotes": [
+        {
+          "text": "Ref: Silberschatz Ch 1 (Purpose of DB Systems)",
+          "ink": "blue",
+          "position": "corner"
+        },
+        {
+          "text": "Never guess blindly in ICAR: 1 wrong eats 1/3 of a win!",
+          "ink": "red",
+          "position": "corner"
+        }
+      ],
+      "durationSec": 62.29
+    },
+    {
+      "slideId": 2,
+      "topicTag": "File System vs DBMS",
+      "examTier": "tier1_icar_ibps",
+      "title": "7 Classic Problems of File Systems Solved by DBMS",
+      "titleClarifier": "Data Isolation, Integrity, Atomicity & Anomalies",
+      "slideType": "diagram",
+      "narrationText": "Let us write down the exact technical drawbacks of flat file systems that examiners turn into assertion questions. First, Data Redundancy and Inconsistency: storing a student phone number inside both the Library file and Exam file means updating one leaves the other wrong. Second, Difficulty in Accessing Data: every new search needs a fresh C or Python script, whereas DBMS gives declarative SQL. Third, Data Isolation: files sit in scattered CSV and binary formats. Fourth, Integrity Problems: checking minimum age or positive balance sits inside scattered app code instead of database constraints. Fifth, Atomicity Problem: if power dies halfway through a bank transfer, plain files debit one account without crediting the other! Sixth, Concurrent Access Anomalies: two users withdrawing the last ten thousand rupees together. Seventh, Security Problems: you cannot restrict a clerk to seeing names without salary columns in a flat CSV file.",
+      "points": [
+        {
+          "text": "Redundancy -> Same data copied -> Inconsistency on partial update",
+          "clarifier": "DBMS solves via Normalization & Single Source of Truth",
+          "ink": "blue",
+          "annotation": "highlight",
+          "highlightPhrase": "Inconsistency",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "Atomicity Failure -> Crash mid-transfer leaves half-updated files",
+          "clarifier": "DBMS ensures All-or-Nothing transaction rollback",
+          "ink": "red",
+          "annotation": "underline",
+          "revealAtSec": 17.02
+        },
+        {
+          "text": "Security & Integrity -> Column-level Views & CHECK constraints",
+          "clarifier": "Flat files expose full file to anyone with read access",
+          "ink": "green",
+          "annotation": "box",
+          "revealAtSec": 33.63
+        }
+      ],
+      "diagram": {
+        "kind": "table",
+        "title": "File System vs DBMS Snapshot",
+        "headers": [
+          "Dimension",
+          "Flat File System",
+          "Modern DBMS"
+        ],
+        "rows": [
+          [
+            "Redundancy",
+            "High (Siloed Files)",
+            "Controlled via Keys"
+          ],
+          [
+            "Crash Safety",
+            "Partial Write Risk",
+            "ACID Rollback Logs"
+          ],
+          [
+            "Access Control",
+            "Whole File Only",
+            "Row/Column GRANT"
+          ]
+        ],
+        "highlightRow": 1
+      },
+      "sideNotes": [
+        {
+          "text": "Key Term: Data Isolation = scattered formats across files.",
+          "ink": "green",
+          "position": "corner"
+        }
+      ],
+      "durationSec": 69.23
+    },
+    {
+      "slideId": 3,
+      "topicTag": "ANSI/SPARC 3-Schema Architecture",
+      "examTier": "foundation",
+      "title": "3-Level ANSI/SPARC Architecture Stack",
+      "titleClarifier": "External View \u2022 Conceptual Logical \u2022 Internal Physical",
+      "slideType": "diagram",
+      "narrationText": "Now draw the famous three-level ANSI-SPARC Architecture in your notebook. Think of it as three clean protective layers separating human users from raw spinning disks. At the top sits the External or View Level. Different user groups see only the slice they need: a student sees their own marksheet, while a cashier sees fee dues without seeing exam questions. In the middle sits the Conceptual or Logical Level. This holds the complete global design of ALL tables, attributes, data types, relationships, and integrity constraints\u2014completely independent of whether storage uses SSDs or spinning HDDs. At the bottom sits the Internal or Physical Level, describing exactly how bytes, B-Plus tree indexes, hashing buckets, and compression actually lay on disk blocks. Two mappings connect these three levels so users never worry about physical disk layout.",
+      "points": [
+        {
+          "text": "1. External Level (View) -> Custom user slices & column hiding",
+          "clarifier": "Many External Views can sit above 1 Conceptual Schema",
+          "ink": "blue",
+          "annotation": "highlight",
+          "highlightPhrase": "External Level",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "2. Conceptual Level (Logical) -> All tables, keys & constraints",
+          "clarifier": "Single global logical blueprint of the whole database",
+          "ink": "black",
+          "annotation": "none",
+          "revealAtSec": 14.94
+        },
+        {
+          "text": "3. Internal Level (Physical) -> Disk blocks, B+ trees & compression",
+          "clarifier": "Lowest layer managing actual OS files & byte offsets",
+          "ink": "green",
+          "annotation": "box",
+          "revealAtSec": 29.47
+        }
+      ],
+      "diagram": {
+        "kind": "layers",
+        "title": "ANSI/SPARC 3-Schema Stack",
+        "ink": "blue",
+        "items": [
+          "1. External Level (Student View / Admin View)",
+          "2. Conceptual Schema (All Tables + Constraints)",
+          "3. Internal / Physical Schema (Disk Blocks & Indexes)"
+        ]
+      },
+      "sideNotes": [
+        {
+          "text": "Exam Rule: Only 1 Conceptual & 1 Internal schema exist!",
+          "ink": "red",
+          "position": "corner"
+        }
+      ],
+      "doubt": {
+        "question": "Can a single database have multiple External Views but only one Conceptual Schema?",
+        "teacherReply": "Yes! Hundreds of role-specific Views map onto ONE unified Conceptual Logical Schema."
+      },
+      "durationSec": 60.57
+    },
+    {
+      "slideId": 4,
+      "topicTag": "Data Independence (Top Exam Trap!)",
+      "examTier": "tier1_icar_ibps",
+      "title": "Physical vs Logical Data Independence",
+      "titleClarifier": "Modify lower layer WITHOUT breaking upper SQL apps!",
+      "slideType": "diagram",
+      "narrationText": "Here is the single most frequently asked conceptual pair from Chapter One: Physical Data Independence versus Logical Data Independence. Whenever you modify a schema at one level without forcing rewrites in the level right above it, that is Data Independence. Physical Data Independence means you can move the database to a new NVMe drive, switch from hash indexing to a B-Plus tree, or compress data blocks at the Internal Level without touching the Conceptual tables! Logical Data Independence means you can add a new column like Aadhaar_Hash or split one large table into two normalized tables at the Conceptual Level without breaking existing External View apps! Remember the classic ICAR trap: Logical Data Independence is MUCH HARDER to achieve because application views directly query table columns and structure.",
+      "points": [
+        {
+          "text": "Physical Data Independence = Change storage/indexes -> Conceptual safe!",
+          "clarifier": "e.g., Moving HDD to SSD or adding B+ Tree index (EASIER!)",
+          "ink": "blue",
+          "annotation": "highlight",
+          "highlightPhrase": "Physical Data Independence",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "Logical Data Independence = Split table/add col -> External Views safe!",
+          "clarifier": "Achieved via Conceptual-to-External View mapping (HARDER!)",
+          "ink": "green",
+          "annotation": "box",
+          "revealAtSec": 13.84
+        },
+        {
+          "text": "Remember: Logical Independence is HARDER than Physical!",
+          "clarifier": "Apps depend heavily on logical table names & column types",
+          "ink": "red",
+          "annotation": "underline",
+          "revealAtSec": 27.27
+        }
+      ],
+      "diagram": {
+        "kind": "table",
+        "title": "Data Independence Exam Matrix",
+        "headers": [
+          "Type",
+          "What Changes?",
+          "Difficulty"
+        ],
+        "rows": [
+          [
+            "Physical",
+            "File org, Index, SSD, Compression",
+            "Easier to achieve"
+          ],
+          [
+            "Logical",
+            "Add/Drop column, Split 1 table->2",
+            "HARDER to achieve"
+          ]
+        ],
+        "highlightRow": 1
+      },
+      "sideNotes": [
+        {
+          "text": "Trick: Change Physical -> Physical Indep; Change Logical -> Logical Indep!",
+          "ink": "red",
+          "position": "corner"
+        }
+      ],
+      "durationSec": 55.98
+    },
+    {
+      "slideId": 5,
+      "topicTag": "Schema vs Instance & Metadata",
+      "examTier": "foundation",
+      "title": "Schema vs Instance + Data Dictionary",
+      "titleClarifier": "Schema = Variable Declaration  |  Instance = Runtime Value",
+      "slideType": "concept",
+      "narrationText": "Students often mix up Schema and Instance under exam time pressure, so lock this simple programming analogy in your notes. Think of a C or Java variable declaration like int age. That structure, int age, is the Database Schema: the overall blueprint of table names, column names, and data types, which rarely changes. Meanwhile, the value currently stored inside age\u2014say 24 right now and 25 next year\u2014is the Database Instance or Snapshot, which changes every millisecond as rows are inserted, updated, or deleted! Where does the DBMS store the schema itself? Inside the System Catalog or Data Dictionary, which holds Metadata\u2014literally 'data about data', such as table constraints, index locations, and user privileges.",
+      "points": [
+        {
+          "text": "Database Schema = Logical Blueprint / Structure (Rarely changes)",
+          "clarifier": "Like `CREATE TABLE Student(...)` \u2014 fixed architecture",
+          "ink": "blue",
+          "annotation": "highlight",
+          "highlightPhrase": "Database Schema",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "Database Instance = Snapshot of rows at moment t (Changes constantly)",
+          "clarifier": "Every INSERT/UPDATE/DELETE creates a new valid instance",
+          "ink": "green",
+          "annotation": "none",
+          "revealAtSec": 13.76
+        },
+        {
+          "text": "Data Dictionary (System Catalog) = Stores Metadata ('Data about Data')",
+          "clarifier": "Stores column types, constraints, foreign keys & permissions",
+          "ink": "black",
+          "annotation": "box",
+          "revealAtSec": 27.12
+        }
+      ],
+      "sideNotes": [
+        {
+          "text": "MCQ Keyword: 'Metadata' ALWAYS maps to Data Dictionary!",
+          "ink": "red",
+          "position": "corner"
+        }
+      ],
+      "durationSec": 55.67
+    },
+    {
+      "slideId": 6,
+      "topicTag": "DBMS Languages (DDL, DML, DCL, TCL)",
+      "examTier": "tier1_icar_ibps",
+      "title": "DBMS Languages: DDL vs DML vs DCL vs TCL",
+      "titleClarifier": "Procedural DML (HOW) vs Non-Procedural DML (WHAT)",
+      "slideType": "diagram",
+      "narrationText": "Next, look at the four SQL sub-languages tested repeatedly in IT exams. DDL, Data Definition Language, builds and alters the Schema itself using CREATE, ALTER, DROP, and TRUNCATE\u2014remember DDL commands auto-commit immediately and update the Data Dictionary! DML, Data Manipulation Language, reads and modifies row Instances via SELECT, INSERT, UPDATE, and DELETE. Notice DML splits into two sub-types: Procedural DML tells the system WHAT data AND HOW to fetch it step-by-step, like Relational Algebra or PL/SQL cursors; Declarative or Non-Procedural DML tells ONLY WHAT data you want, like standard SQL SELECT! Finally, DCL controls security via GRANT and REVOKE, while TCL controls transactions via COMMIT, ROLLBACK, and SAVEPOINT.",
+      "points": [
+        {
+          "text": "DDL (CREATE, ALTER, DROP, TRUNCATE) -> Modifies Schema & Auto-Commits!",
+          "clarifier": "Writes metadata directly into System Data Dictionary",
+          "ink": "blue",
+          "annotation": "highlight",
+          "highlightPhrase": "Auto-Commits",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "DML (SELECT, INSERT, UPDATE, DELETE) -> Procedural vs Declarative",
+          "clarifier": "SQL = Non-Procedural (WHAT); Rel Algebra = Procedural (HOW)",
+          "ink": "black",
+          "annotation": "none",
+          "revealAtSec": 14.29
+        },
+        {
+          "text": "DCL (GRANT / REVOKE)  &  TCL (COMMIT / ROLLBACK / SAVEPOINT)",
+          "clarifier": "Security privileges vs Transaction Undo/Save boundaries",
+          "ink": "green",
+          "annotation": "box",
+          "revealAtSec": 28.18
+        }
+      ],
+      "diagram": {
+        "kind": "table",
+        "title": "SQL Command Classification Trap Check",
+        "headers": [
+          "Sub-Language",
+          "Key Commands",
+          "Target"
+        ],
+        "rows": [
+          [
+            "DDL",
+            "CREATE, ALTER, DROP, TRUNCATE",
+            "Table Schema"
+          ],
+          [
+            "DML",
+            "SELECT, INSERT, UPDATE, DELETE",
+            "Row Data"
+          ],
+          [
+            "DCL / TCL",
+            "GRANT, REVOKE / COMMIT, ROLLBACK",
+            "Access / Txns"
+          ]
+        ],
+        "highlightRow": 0
+      },
+      "sideNotes": [
+        {
+          "text": "Classic Trap: TRUNCATE is DDL (NOT DML like DELETE)!",
+          "ink": "red",
+          "position": "corner"
+        }
+      ],
+      "durationSec": 57.87
+    },
+    {
+      "slideId": 7,
+      "topicTag": "Database Users & DBA Role",
+      "examTier": "foundation",
+      "title": "4 Types of DB Users & What the DBA Actually Does",
+      "titleClarifier": "Directly links Unit 3 (DBMS) to Unit 9 (ICAR DBA)",
+      "slideType": "concept",
+      "narrationText": "Examiners also love asking who interacts with the DBMS at which level. Naive or Parametric End Users\u2014like a railway ticket clerk or ATM user\u2014only click pre-built forms without writing a single line of SQL. Application Programmers write backend C++, Java, or Python code wrapping SQL queries. Sophisticated Users\u2014such as data analysts and scientists\u2014write raw ad-hoc SQL queries directly against the engine. And at the top sits the Database Administrator, or DBA, who holds central control over schema definitions, storage structures, access authorization via GRANT and REVOKE, physical backups, and query performance tuning.",
+      "points": [
+        {
+          "text": "Naive / Parametric Users -> Run fixed canned forms (ATM, Ticket Clerk)",
+          "clarifier": "Zero SQL knowledge needed; interacts via GUI apps",
+          "ink": "blue",
+          "annotation": "none",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "Sophisticated Users -> Analysts writing direct SQL / OLAP queries",
+          "clarifier": "Contrast with Application Programmers building backend code",
+          "ink": "black",
+          "annotation": "none",
+          "revealAtSec": 12.09
+        },
+        {
+          "text": "DBA -> Controls Schema, Storage, Security (GRANT), Backup & Tuning",
+          "clarifier": "Uses Privileged DDL & DCL commands to protect DB health",
+          "ink": "green",
+          "annotation": "highlight",
+          "highlightPhrase": "DBA",
+          "revealAtSec": 23.79
+        }
+      ],
+      "sideNotes": [
+        {
+          "text": "ICAR Unit 9 covers DBA duties in full detail in Lecture 7!",
+          "ink": "green",
+          "position": "corner"
+        }
+      ],
+      "durationSec": 48.72
+    },
+    {
+      "slideId": 8,
+      "topicTag": "Relational Model Vocabulary",
+      "examTier": "tier1_icar_ibps",
+      "title": "Relational Terms: Tuple, Degree, Cardinality & Domain",
+      "titleClarifier": "Degree = Columns  |  Cardinality = Rows (Don't Swap!)",
+      "slideType": "diagram",
+      "narrationText": "Before diving into Keys, make sure you never confuse Degree and Cardinality\u2014an easy three-mark gift in technical MCQs! In E.F. Codd's Relational Model, a Table is formally called a Relation. A single Row is a Tuple, and a Column is an Attribute. The total number of Attributes or Columns in a table is its Degree, whereas the total number of Tuples or Rows currently inside the table is its Cardinality! Remember the simple memory trick: 'D' in Degree goes with columns/Design (fixed), while 'C' in Cardinality Counts current rows (changes constantly). Also remember: every cell in a strict relation must be Atomic, and because a Relation is a mathematical Set, row order and column order do NOT matter, and completely identical duplicate rows are forbidden!",
+      "points": [
+        {
+          "text": "Relation = Table  |  Tuple = Row  |  Attribute = Column",
+          "clarifier": "Domain = Permitted pool of atomic values for an attribute",
+          "ink": "blue",
+          "annotation": "none",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "Degree = Number of Columns  vs  Cardinality = Number of Rows",
+          "clarifier": "Trick: INSERT changes Cardinality; ALTER TABLE changes Degree!",
+          "ink": "red",
+          "annotation": "highlight",
+          "highlightPhrase": "Degree = Number of Columns",
+          "revealAtSec": 13.37
+        },
+        {
+          "text": "Pure Relation Properties: Atomic Cells, Unordered Rows, No Duplicates",
+          "clarifier": "NULL represents 'Unknown' or 'Not Applicable' \u2014 NOT zero/space!",
+          "ink": "green",
+          "annotation": "box",
+          "revealAtSec": 26.35
+        }
+      ],
+      "diagram": {
+        "kind": "code_trace",
+        "title": "Quick Schema Inspection",
+        "items": [
+          "Table: ICAR_CANDIDATE(RollNo, Name, Email, Branch)",
+          "-> Attributes = 4  =>  Degree = 4",
+          "-> Suppose 1,250 students applied => Cardinality = 1250",
+          "-> Add 'Phone' col via ALTER => New Degree = 5!"
+        ]
+      },
+      "sideNotes": [
+        {
+          "text": "NULL != 0 and NULL != '' (Empty String) in SQL!",
+          "ink": "red",
+          "position": "corner"
+        }
+      ],
+      "durationSec": 54.06
+    },
+    {
+      "slideId": 9,
+      "topicTag": "Super Key vs Candidate Key",
+      "examTier": "tier1_icar_ibps",
+      "title": "Super Key vs Candidate Key: Removing Extra Fat",
+      "titleClarifier": "Every Candidate Key is a Super Key \u2014 Converse is FALSE!",
+      "slideType": "diagram",
+      "narrationText": "Now let us master the Key Hierarchy cleanly so zero MCQ traps ever catch you. Start at the top with a Super Key: ANY combination of one or more columns that uniquely identifies every row in a table. Suppose our Student table has RollNo, AadhaarNo, Email, and Name. RollNo alone is unique, so {RollNo} is a Super Key. Adding Name gives {RollNo, Name}\u2014still unique, so STILL a Super Key! Even putting all columns together {RollNo, AadhaarNo, Email, Name} is a Super Key! Now ask: what happens if we strip away redundant fat? Remove Name from {RollNo, Name}, and RollNo STILL identifies every row cleanly! Keep stripping until removing ANY single column breaks uniqueness. That minimal, fat-free set is a Candidate Key! Here {RollNo}, {AadhaarNo}, and {Email} are three separate Candidate Keys!",
+      "points": [
+        {
+          "text": "Super Key (SK) = Any column set uniquely identifying every tuple",
+          "clarifier": "Max possible SK? All attributes combined is ALWAYS a Super Key!",
+          "ink": "blue",
+          "annotation": "none",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "Candidate Key (CK) = MINIMAL Super Key (No proper subset is SK!)",
+          "clarifier": "Remove any 1 column from CK -> loses uniqueness immediately",
+          "ink": "green",
+          "annotation": "highlight",
+          "highlightPhrase": "MINIMAL Super Key",
+          "revealAtSec": 14.8
+        },
+        {
+          "text": "Every Candidate Key IS a Super Key (Every CK \u2282 SK; Converse FALSE!)",
+          "clarifier": "e.g., {RollNo, Name} is Super Key, NOT Candidate Key!",
+          "ink": "red",
+          "annotation": "underline",
+          "revealAtSec": 29.2
+        }
+      ],
+      "diagram": {
+        "kind": "flowchart",
+        "title": "Test: Is Set K a Candidate Key?",
+        "ink": "blue",
+        "items": [
+          "1. Check Uniqueness: Does K uniquely identify all rows?",
+          "2. Check Minimality: Drop each attribute in K one by one",
+          "3. If ANY smaller subset is still unique -> NOT CK (just SK)!",
+          "4. If NO proper subset is unique -> Confirmed Candidate Key!"
+        ]
+      },
+      "sideNotes": [
+        {
+          "text": "A table can have MULTIPLE Candidate Keys (e.g., RollNo, Email).",
+          "ink": "green",
+          "position": "corner"
+        }
+      ],
+      "durationSec": 60.01
+    },
+    {
+      "slideId": 10,
+      "topicTag": "Primary, Alternate & Composite Keys",
+      "examTier": "foundation",
+      "title": "Primary Key vs Alternate Key vs Composite Key",
+      "titleClarifier": "1 Primary Key + All Other Candidate Keys = Alternate Keys",
+      "slideType": "diagram",
+      "narrationText": "Once you find all Candidate Keys of a table, the remaining key definitions fall right into place. The database designer picks ONE Candidate Key to act as the main lookup handle\u2014typically the shortest, never-changing integer column like RollNo. That chosen winner is the Primary Key! Every OTHER Candidate Key that lost the election\u2014such as AadhaarNo or Email\u2014is called an Alternate Key or Secondary Key! Remember this exact equation: Number of Alternate Keys equals Number of Candidate Keys minus one. What if no single column alone is unique\u2014like Order_ID plus Product_ID inside an OrderItems table? Then two or more columns team up together as ONE Candidate or Primary Key, called a Composite Key! And what is a Prime Attribute? Any single column belonging to ANY Candidate Key\u2014vital later in Normalization!",
+      "points": [
+        {
+          "text": "Primary Key (PK) = Chosen 1 Candidate Key (Unique + Strictly NOT NULL)",
+          "clarifier": "Only 1 Primary Key allowed per table",
+          "ink": "blue",
+          "annotation": "highlight",
+          "highlightPhrase": "Strictly NOT NULL",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "Alternate Key = Remaining Candidate Keys (CK_count - 1)",
+          "clarifier": "Enforced using SQL UNIQUE constraint",
+          "ink": "green",
+          "annotation": "none",
+          "revealAtSec": 14.3
+        },
+        {
+          "text": "Composite Key = Key made of >= 2 attributes; Prime Attr = Member of ANY CK",
+          "clarifier": "Non-Prime Attribute = Column absent from EVERY Candidate Key",
+          "ink": "black",
+          "annotation": "box",
+          "revealAtSec": 28.21
+        }
+      ],
+      "diagram": {
+        "kind": "table",
+        "title": "Student Table Key Roles",
+        "headers": [
+          "Column Set",
+          "Role",
+          "Prime Attribute?"
+        ],
+        "rows": [
+          [
+            "{RollNo}",
+            "Primary Key (Chosen CK)",
+            "RollNo = Prime"
+          ],
+          [
+            "{Email}",
+            "Alternate Key (Other CK)",
+            "Email = Prime"
+          ],
+          [
+            "{Name}",
+            "Not Unique",
+            "Name = Non-Prime"
+          ]
+        ],
+        "highlightRow": 1
+      },
+      "sideNotes": [
+        {
+          "text": "Prime Attr counts across ALL CKs, not just Primary Key!",
+          "ink": "red",
+          "position": "corner"
+        }
+      ],
+      "doubt": {
+        "question": "If {RollNo} is Primary Key and {Email} is Alternate Key, is Email a Prime or Non-Prime attribute?",
+        "teacherReply": "PRIME! An attribute inside ANY Candidate Key (even Alternate Keys) is a Prime Attribute."
+      },
+      "durationSec": 57.93
+    },
+    {
+      "slideId": 11,
+      "topicTag": "Foreign Key & Integrity Constraints",
+      "examTier": "tier1_icar_ibps",
+      "title": "Foreign Key, Referential Integrity & NULL Trap",
+      "titleClarifier": "FK links to Parent PK/UNIQUE \u2022 FK CAN be NULL & Duplicate!",
+      "slideType": "diagram",
+      "narrationText": "Now lock down the Foreign Key rules\u2014every competitive paper tests Referential Integrity! A Foreign Key in a Child table, like Dept_ID inside Employee, points to a Primary Key or Candidate Key inside a Parent table, like Department. Notice three huge rules! First, Entity Integrity says a Primary Key can NEVER be NULL. Second, Referential Integrity says every non-NULL Foreign Key value MUST already exist in the Parent table, OR be NULL (for instance, a new trainee not yet assigned a department!). Yes: Foreign Keys CAN repeat duplicates AND CAN be NULL! Third, what happens if you try to DELETE a Parent row that children still point to? By default DBMS rejects it (RESTRICT), unless you specify ON DELETE CASCADE to wipe matching children too, or ON DELETE SET NULL to safely unlink them!",
+      "points": [
+        {
+          "text": "Entity Integrity -> Primary Key CANNOT contain NULL anywhere",
+          "clarifier": "Even inside a Composite PK, NO component column may be NULL",
+          "ink": "blue",
+          "annotation": "none",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "Referential Integrity -> FK value MUST match Parent PK/CK OR be NULL!",
+          "clarifier": "Foreign Key ALLOWS both Duplicate values and NULLs!",
+          "ink": "red",
+          "annotation": "highlight",
+          "highlightPhrase": "ALLOWS both Duplicate values and NULLs",
+          "revealAtSec": 14.0
+        },
+        {
+          "text": "Parent Delete Actions: RESTRICT (Default) | CASCADE | SET NULL",
+          "clarifier": "CASCADE deletes child rows automatically; SET NULL clears FK",
+          "ink": "green",
+          "annotation": "box",
+          "revealAtSec": 27.6
+        }
+      ],
+      "diagram": {
+        "kind": "code_trace",
+        "title": "SQL Integrity Example",
+        "items": [
+          "CREATE TABLE Dept (did INT PRIMARY KEY, dname TEXT);",
+          "CREATE TABLE Emp (eid INT PRIMARY KEY, did INT,",
+          "  FOREIGN KEY (did) REFERENCES Dept(did)",
+          "  ON DELETE SET NULL ON UPDATE CASCADE);"
+        ]
+      },
+      "sideNotes": [
+        {
+          "text": "Self-Referencing FK: Emp(mgr_id) -> Emp(eid) is 100% valid!",
+          "ink": "green",
+          "position": "corner"
+        }
+      ],
+      "durationSec": 56.67
+    },
+    {
+      "slideId": 12,
+      "topicTag": "Worked Numerical Formulas",
+      "examTier": "tier2_net_nic",
+      "title": "Hand-Trace: Counting Super Keys Fast",
+      "titleClarifier": "Single CK Formula: 2^(n - k)  |  2 CKs: Inclusion-Exclusion!",
+      "slideType": "diagram",
+      "narrationText": "Let us work out the exact Super Key counting formulas in Black pen so numerical questions take under fifteen seconds! Case One: Suppose relation R has n total attributes, and there is ONE single Candidate Key of size k attributes. Every Super Key MUST keep all k attributes fixed inside it, leaving n minus k remaining optional attributes that can either be included or excluded\u2014giving exactly two to the power n minus k Super Keys! Case Two: What if R has TWO disjoint Candidate Keys A and B, each of size one, in an n-attribute table? Apply Inclusion-Exclusion! Super Keys containing A equals two to the power n minus one. Super Keys containing B equals two to the power n minus one. Subtract Super Keys containing BOTH A and B together\u2014two to the power n minus two\u2014to avoid double counting!",
+      "points": [
+        {
+          "text": "1 Candidate Key (size k) in n-attr table => 2^(n - k) Super Keys",
+          "clarifier": "Example: n=6, CK={A,B} (k=2) => 2^(6-2) = 2^4 = 16 Super Keys!",
+          "ink": "black",
+          "annotation": "highlight",
+          "highlightPhrase": "2^(n - k)",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "2 Disjoint 1-Attr Keys {A} & {B} => 2^(n-1) + 2^(n-1) - 2^(n-2)",
+          "clarifier": "Example: n=4, CKs={A},{B} => 8 + 8 - 4 = 12 Super Keys!",
+          "ink": "blue",
+          "annotation": "box",
+          "revealAtSec": 14.44
+        },
+        {
+          "text": "Never subtract 1 unless question explicitly says 'Proper Super Keys'!",
+          "clarifier": "Candidate Key itself IS counted inside Super Keys",
+          "ink": "red",
+          "annotation": "underline",
+          "revealAtSec": 28.48
+        }
+      ],
+      "diagram": {
+        "kind": "code_trace",
+        "title": "Worked Example: R(A,B,C,D), CKs = {A}, {BC}",
+        "items": [
+          "Total Attrs n = 4 | Keys: K1={A} (size 1), K2={BC} (size 2)",
+          "SK(A) = 2^(4-1) = 8  |  SK(BC) = 2^(4-2) = 4",
+          "SK(A U BC = ABC) = 2^(4-3) = 2  (Overlap!)",
+          "Total Super Keys = 8 + 4 - 2 = 10 Super Keys!"
+        ]
+      },
+      "sideNotes": [
+        {
+          "text": "Notice K1 union K2 = {A,B,C} has size 3 -> 2^(4-3) = 2!",
+          "ink": "green",
+          "position": "corner"
+        }
+      ],
+      "durationSec": 58.51
+    },
+    {
+      "slideId": 13,
+      "topicTag": "ICAR Pattern (+3/-1) Drill #1",
+      "examTier": "tier1_icar_ibps",
+      "title": "Practice Drill #1: Data Independence Check",
+      "titleClarifier": "ICAR Pattern (+3 / -1) \u2014 Read Every Word Carefully!",
+      "slideType": "quiz",
+      "narrationText": "Time for four exam-level practice drills under ICAR Paper-Two rules: plus three if right, minus one if wrong! Question One: A DBA reorganizes how Employee records sit on disk by replacing a heap file with a B-Plus tree index on Emp_ID, without changing any table columns or breaking any user SQL reports. Which capability allows this seamlessly? Take five seconds to lock your answer! Three, two, one! Replacing heap files with a B-Plus tree modifies the Internal Physical Schema while shielding the Conceptual Schema\u2014that is Physical Data Independence, Option B!",
+      "points": [],
+      "sideNotes": [
+        {
+          "text": "Index/Storage change -> ALWAYS Physical Independence!",
+          "ink": "green",
+          "position": "corner"
+        }
+      ],
+      "quiz": {
+        "question": "Replacing a heap file with a B+ Tree index on disk without affecting conceptual table definitions demonstrates:",
+        "options": [
+          "Logical Data Independence",
+          "Physical Data Independence",
+          "View Isolation Independence",
+          "Referential Integrity"
+        ],
+        "correctIndex": 1,
+        "trapNote": "Physical Data Independence shields Conceptual Schema from storage/index/hardware changes; Logical shields Views from table schema edits.",
+        "countdownSec": 5
+      },
+      "durationSec": 41.43
+    },
+    {
+      "slideId": 14,
+      "topicTag": "ICAR Pattern (+3/-1) Drill #2",
+      "examTier": "tier1_icar_ibps",
+      "title": "Practice Drill #2: Foreign Key & Integrity Trap",
+      "titleClarifier": "Don't Let 'NOT NULL' Assumptions Cost You -1 Mark!",
+      "slideType": "quiz",
+      "narrationText": "Drill Number Two! Which statement about Relational Database Keys and Integrity Constraints is completely TRUE? Check all four options carefully in five seconds! Three, two, one! Let us eliminate traps: Option A is wrong because a Foreign Key CAN be NULL unless explicitly declared NOT NULL. Option B is wrong because a Primary Key NEVER accepts NULL. Option D is wrong because Foreign Keys allow duplicate values in one-to-many links. So Option C is 100 percent TRUE: a Foreign Key in a child table can point to either a Primary Key or a UNIQUE Candidate Key in the parent table!",
+      "points": [],
+      "sideNotes": [
+        {
+          "text": "SQL allows: REFERENCES Parent(unique_email_col)!",
+          "ink": "red",
+          "position": "corner"
+        }
+      ],
+      "quiz": {
+        "question": "Which statement regarding Relational Keys is ALWAYS TRUE?",
+        "options": [
+          "A Foreign Key can never contain NULL values",
+          "A Primary Key allows exactly one NULL value",
+          "A Foreign Key may reference a UNIQUE Candidate Key in the parent table",
+          "A Foreign Key cannot contain duplicate values"
+        ],
+        "correctIndex": 2,
+        "trapNote": "FK can hold NULLs & duplicates, and in standard SQL it can reference ANY UNIQUE/Candidate Key, not strictly PK!",
+        "countdownSec": 5
+      },
+      "durationSec": 41.77
+    },
+    {
+      "slideId": 15,
+      "topicTag": "ICAR Pattern (+3/-1) Drill #3",
+      "examTier": "tier2_net_nic",
+      "title": "Practice Drill #3: Inclusion-Exclusion Super Keys",
+      "titleClarifier": "Apply the Slide 12 Worked Formula \u2014 5 Seconds!",
+      "slideType": "quiz",
+      "narrationText": "Drill Number Three tests our Slide Twelve Inclusion-Exclusion counting formula! Relation R has five attributes P, Q, R, S, T and TWO Candidate Keys: {P} and {Q}. How many total distinct Super Keys exist in relation R? Calculate fast in five seconds! Three, two, one! Super Keys with P equals two to the power four, sixteen. Super Keys with Q equals sixteen. Subtract Super Keys containing both P and Q together: two to the power three, eight! Sixteen plus sixteen minus eight equals twenty-four Super Keys \u2014 Option B!",
+      "points": [],
+      "sideNotes": [
+        {
+          "text": "16 + 16 - 8 = 24! Never forget subtracting the overlap!",
+          "ink": "red",
+          "position": "corner"
+        }
+      ],
+      "quiz": {
+        "question": "Relation R(P,Q,R,S,T) has exactly two Candidate Keys: {P} and {Q}. Total Super Keys of R is:",
+        "options": [
+          "32",
+          "24",
+          "16",
+          "23"
+        ],
+        "correctIndex": 1,
+        "trapNote": "2^(5-1) + 2^(5-1) - 2^(5-2) = 16 + 16 - 8 = 24. (32 forgets inclusion-exclusion overlap {P,Q}!)",
+        "countdownSec": 5
+      },
+      "durationSec": 39.89
+    },
+    {
+      "slideId": 16,
+      "topicTag": "Ch 01 Cheat Sheet & Homework",
+      "examTier": "foundation",
+      "title": "1-Page Revision Sheet + Homework Question",
+      "titleClarifier": "Comment Your Answer Below & Subscribe for Lecture 2!",
+      "slideType": "summary",
+      "narrationText": "Amazing work completing Lecture One! Screenshot or download the printable revision notes for these four golden takeaways: One, ANSI-SPARC uses External, Conceptual, and Internal levels\u2014Physical Data Independence is easier than Logical. Two, DDL modifies schemas and auto-commits, whereas DML modifies row instances. Three, Degree counts columns while Cardinality counts rows. Four, Candidate Keys are minimal Super Keys; Primary Key forbids NULL, while Foreign Key allows both NULLs and duplicates! Here is your homework challenge for the comments: If a table R has four attributes A, B, C, D and {A, B} is the ONLY Candidate Key, how many Super Keys exist? Drop your answer below, hit Like if this handwritten style clicked for you, and subscribe so you do not miss Lecture Two: ER Diagrams and Minimum Table Reduction!",
+      "points": [
+        {
+          "text": "Physical Indep (Easier: storage/index) vs Logical Indep (Harder: cols/tables)",
+          "clarifier": "DDL (TRUNCATE/CREATE) = Auto-Commit Schema | DML = Row Instances",
+          "ink": "blue",
+          "annotation": "highlight",
+          "highlightPhrase": "Physical Indep",
+          "revealAtSec": 0.4
+        },
+        {
+          "text": "Degree = Columns  |  Cardinality = Rows  |  CK = Minimal Super Key",
+          "clarifier": "Alternate Keys = CK - 1 | Prime Attr = Member of ANY CK",
+          "ink": "green",
+          "annotation": "box",
+          "revealAtSec": 15.01
+        },
+        {
+          "text": "HOMEWORK: R(A,B,C,D) has ONLY CK={A,B}. How many Super Keys?",
+          "clarifier": "Comment your exact answer below (Hint: 2^(n-k))!",
+          "ink": "red",
+          "annotation": "underline",
+          "revealAtSec": 29.62
+        }
+      ],
+      "sideNotes": [
+        {
+          "text": "Next Class (#2): ER Diagrams & Minimum Table Count Tricks!",
+          "ink": "blue",
+          "position": "corner"
+        }
+      ],
+      "durationSec": 60.88
+    }
+  ],
+  "masterAudioFile": "audio/icar_it_technical_02_dbms_dba_ch_01_arch_and_keys.wav",
+  "captions": [
+    {
+      "startSec": 0.1,
+      "endSec": 2.98,
+      "text": "Welcome to Lecture One of our dedicated"
+    },
+    {
+      "startSec": 2.98,
+      "endSec": 6.23,
+      "text": "ICAR ASRB T-3 and T-4 Information Technology"
+    },
+    {
+      "startSec": 6.23,
+      "endSec": 10.15,
+      "text": "Paper-Two series! Remember how final selection works:"
+    },
+    {
+      "startSec": 10.15,
+      "endSec": 13.7,
+      "text": "Paper-Two carries three hundred marks across one"
+    },
+    {
+      "startSec": 13.7,
+      "endSec": 17.25,
+      "text": "hundred technical questions, with plus three for"
+    },
+    {
+      "startSec": 17.25,
+      "endSec": 20.06,
+      "text": "every correct answer and minus one for"
+    },
+    {
+      "startSec": 20.06,
+      "endSec": 22.94,
+      "text": "every wrong guess. There is NO personal"
+    },
+    {
+      "startSec": 22.94,
+      "endSec": 26.19,
+      "text": "interview, so every conceptual mark you lock"
+    },
+    {
+      "startSec": 26.19,
+      "endSec": 29.37,
+      "text": "here directly builds your merit rank. Today"
+    },
+    {
+      "startSec": 29.37,
+      "endSec": 32.99,
+      "text": "we start Unit Three, Database Management Systems,"
+    },
+    {
+      "startSec": 32.99,
+      "endSec": 36.02,
+      "text": "from zero to exam mastery in fifteen-plus"
+    },
+    {
+      "startSec": 36.02,
+      "endSec": 39.05,
+      "text": "minutes. Before touching SQL or keys, ask"
+    },
+    {
+      "startSec": 39.05,
+      "endSec": 42.45,
+      "text": "yourself one simple question: why did software"
+    },
+    {
+      "startSec": 42.45,
+      "endSec": 45.7,
+      "text": "engineers abandon storing data in plain text"
+    },
+    {
+      "startSec": 45.7,
+      "endSec": 49.18,
+      "text": "files or Excel spreadsheets? Because when fifty"
+    },
+    {
+      "startSec": 49.18,
+      "endSec": 52.28,
+      "text": "clerks edit student admission files at the"
+    },
+    {
+      "startSec": 52.28,
+      "endSec": 55.75,
+      "text": "same time, plain files create duplicate copies,"
+    },
+    {
+      "startSec": 55.75,
+      "endSec": 59.15,
+      "text": "broken totals, zero access security, and total"
+    },
+    {
+      "startSec": 59.15,
+      "endSec": 61.64,
+      "text": "data loss if power fails mid-write."
+    },
+    {
+      "startSec": 62.39,
+      "endSec": 65.13,
+      "text": "Let us write down the exact technical"
+    },
+    {
+      "startSec": 65.13,
+      "endSec": 68.47,
+      "text": "drawbacks of flat file systems that examiners"
+    },
+    {
+      "startSec": 68.47,
+      "endSec": 72.4,
+      "text": "turn into assertion questions. First, Data Redundancy"
+    },
+    {
+      "startSec": 72.4,
+      "endSec": 76.03,
+      "text": "and Inconsistency: storing a student phone number"
+    },
+    {
+      "startSec": 76.03,
+      "endSec": 78.78,
+      "text": "inside both the Library file and Exam"
+    },
+    {
+      "startSec": 78.78,
+      "endSec": 81.74,
+      "text": "file means updating one leaves the other"
+    },
+    {
+      "startSec": 81.74,
+      "endSec": 85.45,
+      "text": "wrong. Second, Difficulty in Accessing Data: every"
+    },
+    {
+      "startSec": 85.45,
+      "endSec": 87.6,
+      "text": "new search needs a fresh C or"
+    },
+    {
+      "startSec": 87.6,
+      "endSec": 91.3,
+      "text": "Python script, whereas DBMS gives declarative SQL."
+    },
+    {
+      "startSec": 91.3,
+      "endSec": 94.64,
+      "text": "Third, Data Isolation: files sit in scattered"
+    },
+    {
+      "startSec": 94.64,
+      "endSec": 98.42,
+      "text": "CSV and binary formats. Fourth, Integrity Problems:"
+    },
+    {
+      "startSec": 98.42,
+      "endSec": 101.76,
+      "text": "checking minimum age or positive balance sits"
+    },
+    {
+      "startSec": 101.76,
+      "endSec": 105.09,
+      "text": "inside scattered app code instead of database"
+    },
+    {
+      "startSec": 105.09,
+      "endSec": 108.95,
+      "text": "constraints. Fifth, Atomicity Problem: if power dies"
+    },
+    {
+      "startSec": 108.95,
+      "endSec": 112.21,
+      "text": "halfway through a bank transfer, plain files"
+    },
+    {
+      "startSec": 112.21,
+      "endSec": 115.62,
+      "text": "debit one account without crediting the other!"
+    },
+    {
+      "startSec": 115.62,
+      "endSec": 119.85,
+      "text": "Sixth, Concurrent Access Anomalies: two users withdrawing"
+    },
+    {
+      "startSec": 119.85,
+      "endSec": 123.33,
+      "text": "the last ten thousand rupees together. Seventh,"
+    },
+    {
+      "startSec": 123.33,
+      "endSec": 126.74,
+      "text": "Security Problems: you cannot restrict a clerk"
+    },
+    {
+      "startSec": 126.74,
+      "endSec": 129.78,
+      "text": "to seeing names without salary columns in"
+    },
+    {
+      "startSec": 129.78,
+      "endSec": 130.87,
+      "text": "a flat CSV file."
+    },
+    {
+      "startSec": 131.62,
+      "endSec": 135.57,
+      "text": "Now draw the famous three-level ANSI-SPARC Architecture"
+    },
+    {
+      "startSec": 135.57,
+      "endSec": 137.86,
+      "text": "in your notebook. Think of it as"
+    },
+    {
+      "startSec": 137.86,
+      "endSec": 141.59,
+      "text": "three clean protective layers separating human users"
+    },
+    {
+      "startSec": 141.59,
+      "endSec": 144.11,
+      "text": "from raw spinning disks. At the top"
+    },
+    {
+      "startSec": 144.11,
+      "endSec": 147.12,
+      "text": "sits the External or View Level. Different"
+    },
+    {
+      "startSec": 147.12,
+      "endSec": 149.63,
+      "text": "user groups see only the slice they"
+    },
+    {
+      "startSec": 149.63,
+      "endSec": 152.57,
+      "text": "need: a student sees their own marksheet,"
+    },
+    {
+      "startSec": 152.57,
+      "endSec": 155.23,
+      "text": "while a cashier sees fee dues without"
+    },
+    {
+      "startSec": 155.23,
+      "endSec": 158.17,
+      "text": "seeing exam questions. In the middle sits"
+    },
+    {
+      "startSec": 158.17,
+      "endSec": 161.26,
+      "text": "the Conceptual or Logical Level. This holds"
+    },
+    {
+      "startSec": 161.26,
+      "endSec": 164.2,
+      "text": "the complete global design of ALL tables,"
+    },
+    {
+      "startSec": 164.2,
+      "endSec": 168.86,
+      "text": "attributes, data types, relationships, and integrity constraints,"
+    },
+    {
+      "startSec": 168.86,
+      "endSec": 172.52,
+      "text": "completely independent of whether storage uses SSDs"
+    },
+    {
+      "startSec": 172.52,
+      "endSec": 175.11,
+      "text": "or spinning HDDs. At the bottom sits"
+    },
+    {
+      "startSec": 175.11,
+      "endSec": 178.69,
+      "text": "the Internal or Physical Level, describing exactly"
+    },
+    {
+      "startSec": 178.69,
+      "endSec": 182.14,
+      "text": "how bytes, B-Plus tree indexes, hashing buckets,"
+    },
+    {
+      "startSec": 182.14,
+      "endSec": 185.3,
+      "text": "and compression actually lay on disk blocks."
+    },
+    {
+      "startSec": 185.3,
+      "endSec": 188.31,
+      "text": "Two mappings connect these three levels so"
+    },
+    {
+      "startSec": 188.31,
+      "endSec": 191.44,
+      "text": "users never worry about physical disk layout."
+    },
+    {
+      "startSec": 192.19,
+      "endSec": 194.95,
+      "text": "Here is the single most frequently asked"
+    },
+    {
+      "startSec": 194.95,
+      "endSec": 198.2,
+      "text": "conceptual pair from Chapter One: Physical Data"
+    },
+    {
+      "startSec": 198.2,
+      "endSec": 202.28,
+      "text": "Independence versus Logical Data Independence. Whenever you"
+    },
+    {
+      "startSec": 202.28,
+      "endSec": 204.76,
+      "text": "modify a schema at one level without"
+    },
+    {
+      "startSec": 204.76,
+      "endSec": 207.59,
+      "text": "forcing rewrites in the level right above"
+    },
+    {
+      "startSec": 207.59,
+      "endSec": 210.63,
+      "text": "it, that is Data Independence. Physical Data"
+    },
+    {
+      "startSec": 210.63,
+      "endSec": 213.67,
+      "text": "Independence means you can move the database"
+    },
+    {
+      "startSec": 213.67,
+      "endSec": 215.88,
+      "text": "to a new NVMe drive, switch from"
+    },
+    {
+      "startSec": 215.88,
+      "endSec": 218.23,
+      "text": "hash indexing to a B-Plus tree, or"
+    },
+    {
+      "startSec": 218.23,
+      "endSec": 221.13,
+      "text": "compress data blocks at the Internal Level"
+    },
+    {
+      "startSec": 221.13,
+      "endSec": 224.72,
+      "text": "without touching the Conceptual tables! Logical Data"
+    },
+    {
+      "startSec": 224.72,
+      "endSec": 227.21,
+      "text": "Independence means you can add a new"
+    },
+    {
+      "startSec": 227.21,
+      "endSec": 229.77,
+      "text": "column like Aadhaar Hash or split one"
+    },
+    {
+      "startSec": 229.77,
+      "endSec": 232.6,
+      "text": "large table into two normalized tables at"
+    },
+    {
+      "startSec": 232.6,
+      "endSec": 236.4,
+      "text": "the Conceptual Level without breaking existing External"
+    },
+    {
+      "startSec": 236.4,
+      "endSec": 239.3,
+      "text": "View apps! Remember the classic ICAR trap:"
+    },
+    {
+      "startSec": 239.3,
+      "endSec": 242.27,
+      "text": "Logical Data Independence is MUCH HARDER to"
+    },
+    {
+      "startSec": 242.27,
+      "endSec": 246.0,
+      "text": "achieve because application views directly query table"
+    },
+    {
+      "startSec": 246.0,
+      "endSec": 247.42,
+      "text": "columns and structure."
+    },
+    {
+      "startSec": 248.17,
+      "endSec": 251.37,
+      "text": "Students often mix up Schema and Instance"
+    },
+    {
+      "startSec": 251.37,
+      "endSec": 254.33,
+      "text": "under exam time pressure, so lock this"
+    },
+    {
+      "startSec": 254.33,
+      "endSec": 257.99,
+      "text": "simple programming analogy in your notes. Think"
+    },
+    {
+      "startSec": 257.99,
+      "endSec": 260.72,
+      "text": "of a C or Java variable declaration"
+    },
+    {
+      "startSec": 260.72,
+      "endSec": 263.68,
+      "text": "like int age. That structure, int age,"
+    },
+    {
+      "startSec": 263.68,
+      "endSec": 267.19,
+      "text": "is the Database Schema: the overall blueprint"
+    },
+    {
+      "startSec": 267.19,
+      "endSec": 270.15,
+      "text": "of table names, column names, and data"
+    },
+    {
+      "startSec": 270.15,
+      "endSec": 273.97,
+      "text": "types, which rarely changes. Meanwhile, the value"
+    },
+    {
+      "startSec": 273.97,
+      "endSec": 277.16,
+      "text": "currently stored inside age, say 24 right"
+    },
+    {
+      "startSec": 277.16,
+      "endSec": 279.34,
+      "text": "now and 25 next year, is the"
+    },
+    {
+      "startSec": 279.34,
+      "endSec": 283.24,
+      "text": "Database Instance or Snapshot, which changes every"
+    },
+    {
+      "startSec": 283.24,
+      "endSec": 286.75,
+      "text": "millisecond as rows are inserted, updated, or"
+    },
+    {
+      "startSec": 286.75,
+      "endSec": 289.71,
+      "text": "deleted! Where does the DBMS store the"
+    },
+    {
+      "startSec": 289.71,
+      "endSec": 293.06,
+      "text": "schema itself? Inside the System Catalog or"
+    },
+    {
+      "startSec": 293.06,
+      "endSec": 297.27,
+      "text": "Data Dictionary, which holds Metadata, literally 'data"
+    },
+    {
+      "startSec": 297.27,
+      "endSec": 300.77,
+      "text": "about data', such as table constraints, index"
+    },
+    {
+      "startSec": 300.77,
+      "endSec": 303.09,
+      "text": "locations, and user privileges."
+    },
+    {
+      "startSec": 303.84,
+      "endSec": 307.01,
+      "text": "Next, look at the four SQL sub-languages"
+    },
+    {
+      "startSec": 307.01,
+      "endSec": 310.19,
+      "text": "tested repeatedly in IT exams. DDL, Data"
+    },
+    {
+      "startSec": 310.19,
+      "endSec": 314.08,
+      "text": "Definition Language, builds and alters the Schema"
+    },
+    {
+      "startSec": 314.08,
+      "endSec": 317.81,
+      "text": "itself using CREATE, ALTER, DROP, and TRUNCATE,"
+    },
+    {
+      "startSec": 317.81,
+      "endSec": 322.25,
+      "text": "remember DDL commands auto-commit immediately and update"
+    },
+    {
+      "startSec": 322.25,
+      "endSec": 326.46,
+      "text": "the Data Dictionary! DML, Data Manipulation Language,"
+    },
+    {
+      "startSec": 326.46,
+      "endSec": 329.95,
+      "text": "reads and modifies row Instances via SELECT,"
+    },
+    {
+      "startSec": 329.95,
+      "endSec": 333.52,
+      "text": "INSERT, UPDATE, and DELETE. Notice DML splits"
+    },
+    {
+      "startSec": 333.52,
+      "endSec": 337.01,
+      "text": "into two sub-types: Procedural DML tells the"
+    },
+    {
+      "startSec": 337.01,
+      "endSec": 339.63,
+      "text": "system WHAT data AND HOW to fetch"
+    },
+    {
+      "startSec": 339.63,
+      "endSec": 343.28,
+      "text": "it step-by-step, like Relational Algebra or PL"
+    },
+    {
+      "startSec": 343.28,
+      "endSec": 347.17,
+      "text": "or SQL cursors; Declarative or Non-Procedural DML"
+    },
+    {
+      "startSec": 347.17,
+      "endSec": 349.95,
+      "text": "tells ONLY WHAT data you want, like"
+    },
+    {
+      "startSec": 349.95,
+      "endSec": 354.0,
+      "text": "standard SQL SELECT! Finally, DCL controls security"
+    },
+    {
+      "startSec": 354.0,
+      "endSec": 357.17,
+      "text": "via GRANT and REVOKE, while TCL controls"
+    },
+    {
+      "startSec": 357.17,
+      "endSec": 360.96,
+      "text": "transactions via COMMIT, ROLLBACK, and SAVEPOINT."
+    },
+    {
+      "startSec": 361.71,
+      "endSec": 365.23,
+      "text": "Examiners also love asking who interacts with"
+    },
+    {
+      "startSec": 365.23,
+      "endSec": 367.81,
+      "text": "the DBMS at which level. Naive or"
+    },
+    {
+      "startSec": 367.81,
+      "endSec": 371.17,
+      "text": "Parametric End Users, like a railway ticket"
+    },
+    {
+      "startSec": 371.17,
+      "endSec": 374.22,
+      "text": "clerk or ATM user, only click pre-built"
+    },
+    {
+      "startSec": 374.22,
+      "endSec": 377.19,
+      "text": "forms without writing a single line of"
+    },
+    {
+      "startSec": 377.19,
+      "endSec": 381.33,
+      "text": "SQL. Application Programmers write backend C++, Java,"
+    },
+    {
+      "startSec": 381.33,
+      "endSec": 385.24,
+      "text": "or Python code wrapping SQL queries. Sophisticated"
+    },
+    {
+      "startSec": 385.24,
+      "endSec": 388.68,
+      "text": "Users, such as data analysts and scientists,"
+    },
+    {
+      "startSec": 388.68,
+      "endSec": 392.19,
+      "text": "write raw ad-hoc SQL queries directly against"
+    },
+    {
+      "startSec": 392.19,
+      "endSec": 394.62,
+      "text": "the engine. And at the top sits"
+    },
+    {
+      "startSec": 394.62,
+      "endSec": 398.13,
+      "text": "the Database Administrator, or DBA, who holds"
+    },
+    {
+      "startSec": 398.13,
+      "endSec": 402.82,
+      "text": "central control over schema definitions, storage structures,"
+    },
+    {
+      "startSec": 402.82,
+      "endSec": 406.81,
+      "text": "access authorization via GRANT and REVOKE, physical"
+    },
+    {
+      "startSec": 406.81,
+      "endSec": 409.68,
+      "text": "backups, and query performance tuning."
+    },
+    {
+      "startSec": 410.43,
+      "endSec": 413.16,
+      "text": "Before diving into Keys, make sure you"
+    },
+    {
+      "startSec": 413.16,
+      "endSec": 416.39,
+      "text": "never confuse Degree and Cardinality, an easy"
+    },
+    {
+      "startSec": 416.39,
+      "endSec": 419.4,
+      "text": "three-mark gift in technical MCQs! In E.F."
+    },
+    {
+      "startSec": 419.4,
+      "endSec": 422.56,
+      "text": "Codd's Relational Model, a Table is formally"
+    },
+    {
+      "startSec": 422.56,
+      "endSec": 425.0,
+      "text": "called a Relation. A single Row is"
+    },
+    {
+      "startSec": 425.0,
+      "endSec": 426.94,
+      "text": "a Tuple, and a Column is an"
+    },
+    {
+      "startSec": 426.94,
+      "endSec": 430.1,
+      "text": "Attribute. The total number of Attributes or"
+    },
+    {
+      "startSec": 430.1,
+      "endSec": 432.47,
+      "text": "Columns in a table is its Degree,"
+    },
+    {
+      "startSec": 432.47,
+      "endSec": 435.12,
+      "text": "whereas the total number of Tuples or"
+    },
+    {
+      "startSec": 435.12,
+      "endSec": 437.85,
+      "text": "Rows currently inside the table is its"
+    },
+    {
+      "startSec": 437.85,
+      "endSec": 441.44,
+      "text": "Cardinality! Remember the simple memory trick: 'D'"
+    },
+    {
+      "startSec": 441.44,
+      "endSec": 444.1,
+      "text": "in Degree goes with columns or Design"
+    },
+    {
+      "startSec": 444.1,
+      "endSec": 447.54,
+      "text": "(fixed), while 'C' in Cardinality Counts current"
+    },
+    {
+      "startSec": 447.54,
+      "endSec": 451.28,
+      "text": "rows (changes constantly). Also remember: every cell"
+    },
+    {
+      "startSec": 451.28,
+      "endSec": 453.86,
+      "text": "in a strict relation must be Atomic,"
+    },
+    {
+      "startSec": 453.86,
+      "endSec": 456.73,
+      "text": "and because a Relation is a mathematical"
+    },
+    {
+      "startSec": 456.73,
+      "endSec": 459.17,
+      "text": "Set, row order and column order do"
+    },
+    {
+      "startSec": 459.17,
+      "endSec": 462.83,
+      "text": "NOT matter, and completely identical duplicate rows"
+    },
+    {
+      "startSec": 462.83,
+      "endSec": 463.74,
+      "text": "are forbidden!"
+    },
+    {
+      "startSec": 464.49,
+      "endSec": 467.17,
+      "text": "Now let us master the Key Hierarchy"
+    },
+    {
+      "startSec": 467.17,
+      "endSec": 469.94,
+      "text": "cleanly so zero MCQ traps ever catch"
+    },
+    {
+      "startSec": 469.94,
+      "endSec": 472.08,
+      "text": "you. Start at the top with a"
+    },
+    {
+      "startSec": 472.08,
+      "endSec": 474.84,
+      "text": "Super Key: ANY combination of one or"
+    },
+    {
+      "startSec": 474.84,
+      "endSec": 478.45,
+      "text": "more columns that uniquely identifies every row"
+    },
+    {
+      "startSec": 478.45,
+      "endSec": 481.29,
+      "text": "in a table. Suppose our Student table"
+    },
+    {
+      "startSec": 481.29,
+      "endSec": 484.81,
+      "text": "has RollNo, AadhaarNo, Email, and Name. RollNo"
+    },
+    {
+      "startSec": 484.81,
+      "endSec": 487.34,
+      "text": "alone is unique, so {RollNo} is a"
+    },
+    {
+      "startSec": 487.34,
+      "endSec": 490.72,
+      "text": "Super Key. Adding Name gives {RollNo, Name},"
+    },
+    {
+      "startSec": 490.72,
+      "endSec": 493.4,
+      "text": "still unique, so STILL a Super Key!"
+    },
+    {
+      "startSec": 493.4,
+      "endSec": 497.47,
+      "text": "Even putting all columns together {RollNo, AadhaarNo,"
+    },
+    {
+      "startSec": 497.47,
+      "endSec": 499.92,
+      "text": "Email, Name} is a Super Key! Now"
+    },
+    {
+      "startSec": 499.92,
+      "endSec": 502.53,
+      "text": "ask: what happens if we strip away"
+    },
+    {
+      "startSec": 502.53,
+      "endSec": 506.13,
+      "text": "redundant fat? Remove Name from {RollNo, Name},"
+    },
+    {
+      "startSec": 506.13,
+      "endSec": 509.66,
+      "text": "and RollNo STILL identifies every row cleanly!"
+    },
+    {
+      "startSec": 509.66,
+      "endSec": 513.27,
+      "text": "Keep stripping until removing ANY single column"
+    },
+    {
+      "startSec": 513.27,
+      "endSec": 516.95,
+      "text": "breaks uniqueness. That minimal, fat-free set is"
+    },
+    {
+      "startSec": 516.95,
+      "endSec": 520.63,
+      "text": "a Candidate Key! Here {RollNo}, {AadhaarNo}, and"
+    },
+    {
+      "startSec": 520.63,
+      "endSec": 523.75,
+      "text": "{Email} are three separate Candidate Keys!"
+    },
+    {
+      "startSec": 524.5,
+      "endSec": 527.02,
+      "text": "Once you find all Candidate Keys of"
+    },
+    {
+      "startSec": 527.02,
+      "endSec": 530.12,
+      "text": "a table, the remaining key definitions fall"
+    },
+    {
+      "startSec": 530.12,
+      "endSec": 533.36,
+      "text": "right into place. The database designer picks"
+    },
+    {
+      "startSec": 533.36,
+      "endSec": 535.6,
+      "text": "ONE Candidate Key to act as the"
+    },
+    {
+      "startSec": 535.6,
+      "endSec": 539.77,
+      "text": "main lookup handle, typically the shortest, never-changing"
+    },
+    {
+      "startSec": 539.77,
+      "endSec": 543.09,
+      "text": "integer column like RollNo. That chosen winner"
+    },
+    {
+      "startSec": 543.09,
+      "endSec": 546.04,
+      "text": "is the Primary Key! Every OTHER Candidate"
+    },
+    {
+      "startSec": 546.04,
+      "endSec": 548.56,
+      "text": "Key that lost the election, such as"
+    },
+    {
+      "startSec": 548.56,
+      "endSec": 551.59,
+      "text": "AadhaarNo or Email, is called an Alternate"
+    },
+    {
+      "startSec": 551.59,
+      "endSec": 554.54,
+      "text": "Key or Secondary Key! Remember this exact"
+    },
+    {
+      "startSec": 554.54,
+      "endSec": 558.0,
+      "text": "equation: Number of Alternate Keys equals Number"
+    },
+    {
+      "startSec": 558.0,
+      "endSec": 560.6,
+      "text": "of Candidate Keys minus one. What if"
+    },
+    {
+      "startSec": 560.6,
+      "endSec": 563.34,
+      "text": "no single column alone is unique, like"
+    },
+    {
+      "startSec": 563.34,
+      "endSec": 565.78,
+      "text": "Order ID plus Product ID inside an"
+    },
+    {
+      "startSec": 565.78,
+      "endSec": 568.81,
+      "text": "OrderItems table? Then two or more columns"
+    },
+    {
+      "startSec": 568.81,
+      "endSec": 571.4,
+      "text": "team up together as ONE Candidate or"
+    },
+    {
+      "startSec": 571.4,
+      "endSec": 574.29,
+      "text": "Primary Key, called a Composite Key! And"
+    },
+    {
+      "startSec": 574.29,
+      "endSec": 576.95,
+      "text": "what is a Prime Attribute? Any single"
+    },
+    {
+      "startSec": 576.95,
+      "endSec": 580.12,
+      "text": "column belonging to ANY Candidate Key, vital"
+    },
+    {
+      "startSec": 580.12,
+      "endSec": 581.68,
+      "text": "later in Normalization!"
+    },
+    {
+      "startSec": 582.43,
+      "endSec": 585.04,
+      "text": "Now lock down the Foreign Key rules,"
+    },
+    {
+      "startSec": 585.04,
+      "endSec": 588.94,
+      "text": "every competitive paper tests Referential Integrity! A"
+    },
+    {
+      "startSec": 588.94,
+      "endSec": 591.4,
+      "text": "Foreign Key in a Child table, like"
+    },
+    {
+      "startSec": 591.4,
+      "endSec": 594.01,
+      "text": "Dept ID inside Employee, points to a"
+    },
+    {
+      "startSec": 594.01,
+      "endSec": 596.69,
+      "text": "Primary Key or Candidate Key inside a"
+    },
+    {
+      "startSec": 596.69,
+      "endSec": 600.16,
+      "text": "Parent table, like Department. Notice three huge"
+    },
+    {
+      "startSec": 600.16,
+      "endSec": 603.42,
+      "text": "rules! First, Entity Integrity says a Primary"
+    },
+    {
+      "startSec": 603.42,
+      "endSec": 606.46,
+      "text": "Key can NEVER be NULL. Second, Referential"
+    },
+    {
+      "startSec": 606.46,
+      "endSec": 609.86,
+      "text": "Integrity says every non-NULL Foreign Key value"
+    },
+    {
+      "startSec": 609.86,
+      "endSec": 612.68,
+      "text": "MUST already exist in the Parent table,"
+    },
+    {
+      "startSec": 612.68,
+      "endSec": 614.93,
+      "text": "OR be NULL (for instance, a new"
+    },
+    {
+      "startSec": 614.93,
+      "endSec": 618.18,
+      "text": "trainee not yet assigned a department!). Yes:"
+    },
+    {
+      "startSec": 618.18,
+      "endSec": 621.22,
+      "text": "Foreign Keys CAN repeat duplicates AND CAN"
+    },
+    {
+      "startSec": 621.22,
+      "endSec": 623.76,
+      "text": "be NULL! Third, what happens if you"
+    },
+    {
+      "startSec": 623.76,
+      "endSec": 626.0,
+      "text": "try to DELETE a Parent row that"
+    },
+    {
+      "startSec": 626.0,
+      "endSec": 628.9,
+      "text": "children still point to? By default DBMS"
+    },
+    {
+      "startSec": 628.9,
+      "endSec": 632.08,
+      "text": "rejects it (RESTRICT), unless you specify ON"
+    },
+    {
+      "startSec": 632.08,
+      "endSec": 635.34,
+      "text": "DELETE CASCADE to wipe matching children too,"
+    },
+    {
+      "startSec": 635.34,
+      "endSec": 637.58,
+      "text": "or ON DELETE SET NULL to safely"
+    },
+    {
+      "startSec": 637.58,
+      "endSec": 638.35,
+      "text": "unlink them!"
+    },
+    {
+      "startSec": 639.1,
+      "endSec": 641.41,
+      "text": "Let us work out the exact Super"
+    },
+    {
+      "startSec": 641.41,
+      "endSec": 644.17,
+      "text": "Key counting formulas in Black pen so"
+    },
+    {
+      "startSec": 644.17,
+      "endSec": 648.05,
+      "text": "numerical questions take under fifteen seconds! Case"
+    },
+    {
+      "startSec": 648.05,
+      "endSec": 650.66,
+      "text": "One: Suppose relation R has n total"
+    },
+    {
+      "startSec": 650.66,
+      "endSec": 654.01,
+      "text": "attributes, and there is ONE single Candidate"
+    },
+    {
+      "startSec": 654.01,
+      "endSec": 656.77,
+      "text": "Key of size k attributes. Every Super"
+    },
+    {
+      "startSec": 656.77,
+      "endSec": 659.46,
+      "text": "Key MUST keep all k attributes fixed"
+    },
+    {
+      "startSec": 659.46,
+      "endSec": 662.29,
+      "text": "inside it, leaving n minus k remaining"
+    },
+    {
+      "startSec": 662.29,
+      "endSec": 665.79,
+      "text": "optional attributes that can either be included"
+    },
+    {
+      "startSec": 665.79,
+      "endSec": 668.63,
+      "text": "or excluded, giving exactly two to the"
+    },
+    {
+      "startSec": 668.63,
+      "endSec": 671.01,
+      "text": "power n minus k Super Keys! Case"
+    },
+    {
+      "startSec": 671.01,
+      "endSec": 673.32,
+      "text": "Two: What if R has TWO disjoint"
+    },
+    {
+      "startSec": 673.32,
+      "endSec": 675.64,
+      "text": "Candidate Keys A and B, each of"
+    },
+    {
+      "startSec": 675.64,
+      "endSec": 678.62,
+      "text": "size one, in an n-attribute table? Apply"
+    },
+    {
+      "startSec": 678.62,
+      "endSec": 682.72,
+      "text": "Inclusion-Exclusion! Super Keys containing A equals two"
+    },
+    {
+      "startSec": 682.72,
+      "endSec": 685.03,
+      "text": "to the power n minus one. Super"
+    },
+    {
+      "startSec": 685.03,
+      "endSec": 687.64,
+      "text": "Keys containing B equals two to the"
+    },
+    {
+      "startSec": 687.64,
+      "endSec": 690.47,
+      "text": "power n minus one. Subtract Super Keys"
+    },
+    {
+      "startSec": 690.47,
+      "endSec": 693.23,
+      "text": "containing BOTH A and B together, two"
+    },
+    {
+      "startSec": 693.23,
+      "endSec": 695.32,
+      "text": "to the power n minus two, to"
+    },
+    {
+      "startSec": 695.32,
+      "endSec": 696.86,
+      "text": "avoid double counting!"
+    },
+    {
+      "startSec": 697.61,
+      "endSec": 701.01,
+      "text": "Time for four exam-level practice drills under"
+    },
+    {
+      "startSec": 701.01,
+      "endSec": 704.12,
+      "text": "ICAR Paper-Two rules: plus three if right,"
+    },
+    {
+      "startSec": 704.12,
+      "endSec": 706.71,
+      "text": "minus one if wrong! Question One: A"
+    },
+    {
+      "startSec": 706.71,
+      "endSec": 709.9,
+      "text": "DBA reorganizes how Employee records sit on"
+    },
+    {
+      "startSec": 709.9,
+      "endSec": 712.41,
+      "text": "disk by replacing a heap file with"
+    },
+    {
+      "startSec": 712.41,
+      "endSec": 714.63,
+      "text": "a B-Plus tree index on Emp ID,"
+    },
+    {
+      "startSec": 714.63,
+      "endSec": 718.04,
+      "text": "without changing any table columns or breaking"
+    },
+    {
+      "startSec": 718.04,
+      "endSec": 721.37,
+      "text": "any user SQL reports. Which capability allows"
+    },
+    {
+      "startSec": 721.37,
+      "endSec": 724.48,
+      "text": "this seamlessly? Take five seconds to lock"
+    },
+    {
+      "startSec": 724.48,
+      "endSec": 727.73,
+      "text": "your answer! Three, two, one! Replacing heap"
+    },
+    {
+      "startSec": 727.73,
+      "endSec": 730.47,
+      "text": "files with a B-Plus tree modifies the"
+    },
+    {
+      "startSec": 730.47,
+      "endSec": 734.54,
+      "text": "Internal Physical Schema while shielding the Conceptual"
+    },
+    {
+      "startSec": 734.54,
+      "endSec": 738.24,
+      "text": "Schema, that is Physical Data Independence, Option"
+    },
+    {
+      "startSec": 738.24,
+      "endSec": 738.49,
+      "text": "B!"
+    },
+    {
+      "startSec": 739.04,
+      "endSec": 742.68,
+      "text": "Drill Number Two! Which statement about Relational"
+    },
+    {
+      "startSec": 742.68,
+      "endSec": 746.54,
+      "text": "Database Keys and Integrity Constraints is completely"
+    },
+    {
+      "startSec": 746.54,
+      "endSec": 749.52,
+      "text": "TRUE? Check all four options carefully in"
+    },
+    {
+      "startSec": 749.52,
+      "endSec": 752.21,
+      "text": "five seconds! Three, two, one! Let us"
+    },
+    {
+      "startSec": 752.21,
+      "endSec": 755.27,
+      "text": "eliminate traps: Option A is wrong because"
+    },
+    {
+      "startSec": 755.27,
+      "endSec": 757.6,
+      "text": "a Foreign Key CAN be NULL unless"
+    },
+    {
+      "startSec": 757.6,
+      "endSec": 760.58,
+      "text": "explicitly declared NOT NULL. Option B is"
+    },
+    {
+      "startSec": 760.58,
+      "endSec": 763.57,
+      "text": "wrong because a Primary Key NEVER accepts"
+    },
+    {
+      "startSec": 763.57,
+      "endSec": 766.4,
+      "text": "NULL. Option D is wrong because Foreign"
+    },
+    {
+      "startSec": 766.4,
+      "endSec": 769.97,
+      "text": "Keys allow duplicate values in one-to-many links."
+    },
+    {
+      "startSec": 769.97,
+      "endSec": 772.3,
+      "text": "So Option C is 100 percent TRUE:"
+    },
+    {
+      "startSec": 772.3,
+      "endSec": 774.48,
+      "text": "a Foreign Key in a child table"
+    },
+    {
+      "startSec": 774.48,
+      "endSec": 776.88,
+      "text": "can point to either a Primary Key"
+    },
+    {
+      "startSec": 776.88,
+      "endSec": 779.21,
+      "text": "or a UNIQUE Candidate Key in the"
+    },
+    {
+      "startSec": 779.21,
+      "endSec": 780.06,
+      "text": "parent table!"
+    },
+    {
+      "startSec": 780.81,
+      "endSec": 784.0,
+      "text": "Drill Number Three tests our Slide Twelve"
+    },
+    {
+      "startSec": 784.0,
+      "endSec": 788.42,
+      "text": "Inclusion-Exclusion counting formula! Relation R has five"
+    },
+    {
+      "startSec": 788.42,
+      "endSec": 790.6,
+      "text": "attributes P, Q, R, S, T and"
+    },
+    {
+      "startSec": 790.6,
+      "endSec": 793.4,
+      "text": "TWO Candidate Keys: {P} and {Q}. How"
+    },
+    {
+      "startSec": 793.4,
+      "endSec": 796.43,
+      "text": "many total distinct Super Keys exist in"
+    },
+    {
+      "startSec": 796.43,
+      "endSec": 799.77,
+      "text": "relation R? Calculate fast in five seconds!"
+    },
+    {
+      "startSec": 799.77,
+      "endSec": 802.41,
+      "text": "Three, two, one! Super Keys with P"
+    },
+    {
+      "startSec": 802.41,
+      "endSec": 805.36,
+      "text": "equals two to the power four, sixteen."
+    },
+    {
+      "startSec": 805.36,
+      "endSec": 808.63,
+      "text": "Super Keys with Q equals sixteen. Subtract"
+    },
+    {
+      "startSec": 808.63,
+      "endSec": 811.27,
+      "text": "Super Keys containing both P and Q"
+    },
+    {
+      "startSec": 811.27,
+      "endSec": 814.38,
+      "text": "together: two to the power three, eight!"
+    },
+    {
+      "startSec": 814.38,
+      "endSec": 818.34,
+      "text": "Sixteen plus sixteen minus eight equals twenty-four"
+    },
+    {
+      "startSec": 818.34,
+      "endSec": 819.95,
+      "text": "Super Keys , Option B!"
+    },
+    {
+      "startSec": 820.7,
+      "endSec": 824.45,
+      "text": "Amazing work completing Lecture One! Screenshot or"
+    },
+    {
+      "startSec": 824.45,
+      "endSec": 827.98,
+      "text": "download the printable revision notes for these"
+    },
+    {
+      "startSec": 827.98,
+      "endSec": 831.95,
+      "text": "four golden takeaways: One, ANSI-SPARC uses External,"
+    },
+    {
+      "startSec": 831.95,
+      "endSec": 836.38,
+      "text": "Conceptual, and Internal levels, Physical Data Independence"
+    },
+    {
+      "startSec": 836.38,
+      "endSec": 839.45,
+      "text": "is easier than Logical. Two, DDL modifies"
+    },
+    {
+      "startSec": 839.45,
+      "endSec": 843.2,
+      "text": "schemas and auto-commits, whereas DML modifies row"
+    },
+    {
+      "startSec": 843.2,
+      "endSec": 847.48,
+      "text": "instances. Three, Degree counts columns while Cardinality"
+    },
+    {
+      "startSec": 847.48,
+      "endSec": 850.85,
+      "text": "counts rows. Four, Candidate Keys are minimal"
+    },
+    {
+      "startSec": 850.85,
+      "endSec": 854.08,
+      "text": "Super Keys; Primary Key forbids NULL, while"
+    },
+    {
+      "startSec": 854.08,
+      "endSec": 857.45,
+      "text": "Foreign Key allows both NULLs and duplicates!"
+    },
+    {
+      "startSec": 857.45,
+      "endSec": 860.38,
+      "text": "Here is your homework challenge for the"
+    },
+    {
+      "startSec": 860.38,
+      "endSec": 862.7,
+      "text": "comments: If a table R has four"
+    },
+    {
+      "startSec": 862.7,
+      "endSec": 864.88,
+      "text": "attributes A, B, C, D and {A,"
+    },
+    {
+      "startSec": 864.88,
+      "endSec": 867.35,
+      "text": "B} is the ONLY Candidate Key, how"
+    },
+    {
+      "startSec": 867.35,
+      "endSec": 870.28,
+      "text": "many Super Keys exist? Drop your answer"
+    },
+    {
+      "startSec": 870.28,
+      "endSec": 873.35,
+      "text": "below, hit Like if this handwritten style"
+    },
+    {
+      "startSec": 873.35,
+      "endSec": 876.13,
+      "text": "clicked for you, and subscribe so you"
+    },
+    {
+      "startSec": 876.13,
+      "endSec": 878.83,
+      "text": "do not miss Lecture Two: ER Diagrams"
+    },
+    {
+      "startSec": 878.83,
+      "endSec": 880.83,
+      "text": "and Minimum Table Reduction!"
+    }
+  ]
+}
