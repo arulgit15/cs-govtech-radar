@@ -69,6 +69,31 @@ CREATE TABLE IF NOT EXISTS ab_experiments (
     non_misleading_verified INTEGER NOT NULL DEFAULT 1,
     FOREIGN KEY (video_id) REFERENCES videos(video_id)
 );
+
+CREATE TABLE IF NOT EXISTS studio_csv_imports (
+    file_sha256 TEXT PRIMARY KEY,
+    file_name TEXT NOT NULL,
+    imported_at TEXT NOT NULL,
+    rows_total INTEGER NOT NULL DEFAULT 0,
+    rows_merged INTEGER NOT NULL DEFAULT 0,
+    rows_skipped INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS experiment_results (
+    result_id TEXT PRIMARY KEY,
+    experiment_id TEXT NOT NULL,
+    measured_at TEXT NOT NULL,
+    variant_label TEXT NOT NULL,
+    impressions INTEGER,
+    ctr_pct REAL,
+    views INTEGER DEFAULT 0,
+    engaged_views INTEGER,
+    avg_view_percentage REAL,
+    watch_time_minutes REAL,
+    subscribers_gained INTEGER,
+    outcome_status TEXT NOT NULL,
+    FOREIGN KEY (experiment_id) REFERENCES ab_experiments(experiment_id)
+);
 """
 
 
@@ -268,3 +293,126 @@ class PerformanceDB:
     def get_experiment_count(self) -> int:
         with self._connect() as conn:
             return int(conn.execute("SELECT COUNT(*) FROM ab_experiments").fetchone()[0])
+
+    def has_csv_import(self, file_sha256: str) -> bool:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM studio_csv_imports WHERE file_sha256 = ?",
+                (file_sha256,),
+            ).fetchone()
+            return row is not None
+
+    def record_csv_import(
+        self,
+        file_sha256: str,
+        file_name: str,
+        rows_total: int,
+        rows_merged: int,
+        rows_skipped: int,
+    ) -> None:
+        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO studio_csv_imports (file_sha256, file_name, imported_at, rows_total, rows_merged, rows_skipped)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(file_sha256) DO UPDATE SET
+                    imported_at=excluded.imported_at,
+                    rows_total=excluded.rows_total,
+                    rows_merged=excluded.rows_merged,
+                    rows_skipped=excluded.rows_skipped
+                """,
+                (file_sha256, file_name, now_iso, rows_total, rows_merged, rows_skipped),
+            )
+
+    def get_csv_imports(self) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM studio_csv_imports ORDER BY imported_at DESC"
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def record_experiment_result(
+        self,
+        experiment_id: str,
+        variant_label: str,
+        metrics: dict[str, Any],
+        outcome_status: str,
+    ) -> str:
+        measured_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        result_id = f"{experiment_id}-{variant_label}-{day_key}"
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO experiment_results (
+                    result_id, experiment_id, measured_at, variant_label,
+                    impressions, ctr_pct, views, engaged_views, avg_view_percentage,
+                    watch_time_minutes, subscribers_gained, outcome_status
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(result_id) DO UPDATE SET
+                    measured_at=excluded.measured_at,
+                    impressions=excluded.impressions,
+                    ctr_pct=excluded.ctr_pct,
+                    views=excluded.views,
+                    engaged_views=excluded.engaged_views,
+                    avg_view_percentage=excluded.avg_view_percentage,
+                    watch_time_minutes=excluded.watch_time_minutes,
+                    subscribers_gained=excluded.subscribers_gained,
+                    outcome_status=excluded.outcome_status
+                """,
+                (
+                    result_id,
+                    experiment_id,
+                    measured_at,
+                    variant_label,
+                    metrics.get("impressions"),
+                    metrics.get("ctr_pct"),
+                    int(metrics.get("views", 0) or 0),
+                    metrics.get("engaged_views"),
+                    metrics.get("avg_view_percentage"),
+                    metrics.get("watch_time_minutes"),
+                    metrics.get("subscribers_gained"),
+                    outcome_status,
+                ),
+            )
+            conn.execute(
+                "UPDATE ab_experiments SET status = ? WHERE experiment_id = ?",
+                (outcome_status, experiment_id),
+            )
+        return result_id
+
+    def get_experiments_with_status(self) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM ab_experiments ORDER BY created_at DESC"
+            ).fetchall()
+            out: list[dict[str, Any]] = []
+            for r in rows:
+                d = dict(r)
+                d["alt_titles"] = json.loads(d.pop("alt_titles_json", "[]"))
+                d["alt_thumbnails"] = json.loads(d.pop("alt_thumbnails_json", "[]"))
+                out.append(d)
+            return out
+
+    def get_latest_video_snapshots(self) -> list[dict[str, Any]]:
+        sql = """
+        WITH latest AS (
+            SELECT s.*, ROW_NUMBER() OVER (PARTITION BY s.video_id ORDER BY s.snapshot_date DESC) AS rn
+            FROM video_snapshots s
+        )
+        SELECT v.video_id, v.title, v.published_at, v.duration_sec, v.format_bucket, v.duration_bucket,
+               v.topic_tags_json, l.*
+        FROM latest l
+        JOIN videos v ON v.video_id = l.video_id
+        WHERE l.rn = 1
+        ORDER BY l.views DESC
+        """
+        with self._connect() as conn:
+            out: list[dict[str, Any]] = []
+            for r in conn.execute(sql).fetchall():
+                d = dict(r)
+                d["topic_tags"] = json.loads(d.pop("topic_tags_json", "[]"))
+                d["diagnostic_flags"] = json.loads(d.pop("diagnostic_flags_json", "[]"))
+                out.append(d)
+            return out

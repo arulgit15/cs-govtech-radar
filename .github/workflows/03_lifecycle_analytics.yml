@@ -47,6 +47,8 @@ jobs:
             output/phase2_analytics_report.json
             output/weekly_growth_recommendations.md
             output/ab_experiments_queue.json
+            output/phase3_weekly_growth_report.json
+            output/phase3_weekly_growth_report.md
           if-no-files-found: ignore
           retention-days: 14
 

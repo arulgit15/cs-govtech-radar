@@ -6,6 +6,7 @@ import logging
 
 from src.growth.analytics_learner import run_analytics_learning
 from src.growth.phase2_engine import run_phase2_analytics
+from src.growth.phase3_optimizer import run_phase3_optimization
 from src.integrations.sheets_client import SheetsClient
 from src.integrations.youtube_uploader import fetch_recent_video_stats
 
@@ -38,6 +39,16 @@ def run_lifecycle_sync() -> None:
         )
     except Exception as exc:
         logger.warning("Phase 2 analytics skipped cleanly: %s", exc)
+    try:
+        p3 = run_phase3_optimization(refresh_phase2=False)
+        logger.info(
+            "Phase 3 weekly optimizer updated: oauth_ready=%s | videos=%d | experiments=%d",
+            p3.get("oauth_scope_audit", {}).get("oauth_ready"),
+            p3.get("total_videos", 0),
+            len(p3.get("experiments", [])),
+        )
+    except Exception as exc:
+        logger.warning("Phase 3 optimizer skipped cleanly: %s", exc)
     logger.info("Lifecycle sync done. Expired jobs closed: %d | Videos synced: %d", closed, len(stats))
 
 
