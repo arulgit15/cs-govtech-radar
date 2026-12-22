@@ -32,7 +32,7 @@ concurrency:
 jobs:
   produce-and-upload:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -80,6 +80,8 @@ jobs:
           TTS_RATE: "+4%"
           DEFAULT_PRIVACY_STATUS: public
           STRICT_AI_ONLY: "true"
+          STRICT_QC_GATE: "true"
+          QC_MIN_SCORE: "80"
           AUTO_FILL_EVERGREEN: "false"
           SLOT_MODE: ${{ inputs.slot_mode || 'auto' }}
           MAX_DAILY_LONG: ${{ inputs.max_daily_long || '2' }}

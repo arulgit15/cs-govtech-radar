@@ -16,6 +16,7 @@ from src.ai.gemini_pipeline import (
 )
 from src.audio.tts_engine import synthesize_scenes
 from src.config import OUTPUT_DIR, get_env
+from src.growth.qc_engine import build_growth_engine_report
 from src.integrations.seo_formatter import (
     build_seo_long_metadata,
     build_seo_short_metadata,
@@ -150,6 +151,41 @@ async def render_and_upload_package(
     short_url = ""
     upload_status = "Rendered_Local"
     target_privacy = get_env("DEFAULT_PRIVACY_STATUS", "public")
+
+    # Master Prompt Section 9 & 12: 100-Point QC Gate + Stage-by-Stage Structured JSON
+    strict_qc = get_env("STRICT_QC_GATE", "false").lower() == "true"
+    qc_min_score = int(get_env("QC_MIN_SCORE", "80") or "80")
+    primary_is_short = not do_long and do_short
+    primary_meta_pre = short_meta if primary_is_short else long_meta
+    primary_meta_pre["playlist"] = pick_playlist_title(job, is_short=primary_is_short)
+    growth_report = build_growth_engine_report(
+        job, final_pkg, primary_meta_pre, is_short=primary_is_short, min_score=qc_min_score
+    )
+    (job_dir / "growth_engine_report.json").write_text(growth_report.model_dump_json(indent=2), encoding="utf-8")
+
+    if upload_to_youtube and strict_qc and growth_report.decision != "PUBLISH":
+        logger.warning(
+            "QC GATE BLOCKED %s (%s: %d/100): %s",
+            job.job_id,
+            growth_report.decision,
+            growth_report.quality_score.total,
+            growth_report.manual_review_reason,
+        )
+        return {
+            "job_id": job.job_id,
+            "mascot_theme": theme_id,
+            "recommended_title": primary_meta_pre["title"],
+            "pinned_comment": primary_meta_pre["pinned_comment"],
+            "long_mp4": str(long_mp4) if long_mp4 else "",
+            "short_mp4": str(short_mp4) if short_mp4 else "",
+            "thumbnails": [str(p) for p in thumb_paths],
+            "selected_thumbnail": str(chosen_thumb) if chosen_thumb else "",
+            "long_url": "",
+            "short_url": "",
+            "upload_status": "QC_Manual_Review",
+            "qc_score": growth_report.quality_score.total,
+            "qc_decision": growth_report.decision,
+        }
 
     if upload_to_youtube:
         try:

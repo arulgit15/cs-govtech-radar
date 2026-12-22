@@ -53,12 +53,39 @@ def format_chapters_from_audio(scenes: list[SceneSpec], scene_audios: list[Scene
     return "\n".join(lines)
 
 
+def _collapse_spaces(text: str) -> str:
+    return re.sub(r"\s+", " ", (text or "").strip())
+
+
+def _word_safe_trim(text: str, max_len: int) -> str:
+    clean = _collapse_spaces(text).strip(" -|:,–—")
+    if len(clean) <= max_len:
+        return clean
+    clipped = clean[:max_len]
+    if " " in clipped:
+        clipped = clipped.rsplit(" ", 1)[0]
+    return clipped.strip(" -|:,–—")
+
+
+def _clean_short_headline(raw_head: str, fallback_title: str) -> str:
+    """Strip noisy scraped phrases ('Apply Online for', 'Walkin: ₹1') so Shorts stay crisp & non-truncated."""
+    h = _collapse_spaces(raw_head)
+    h = re.sub(r"#Shorts", "", h, flags=re.IGNORECASE)
+    h = re.sub(r"\bapply\s+online\s+for\b", "", h, flags=re.IGNORECASE)
+    h = re.sub(r"[\-–—:]\s*walk[-\s]?in\s*:\s*₹?\s*\d{1,2}\b", "", h, flags=re.IGNORECASE)
+    h = re.sub(r"\bfor\s+\d+\s*$", "", h, flags=re.IGNORECASE)
+    h = _collapse_spaces(h).strip(" -|:,–—")
+    if not h or len(h) < 4:
+        h = _collapse_spaces(fallback_title)
+    return h
+
+
 def pick_search_first_title(job: VerifiedJob, pkg: VideoPackage, max_len: int = 72) -> str:
-    """Select the highest-intent search-first title without weak channel-name prefixing."""
+    """Select the highest-intent search-first title without weak channel-name prefixing or mid-word cuts."""
     candidates = [pkg.recommended_title] + list(pkg.seo_titles or [])
     cleaned_cands: list[str] = []
     for cand in candidates:
-        t = re.sub(r"^CS\s*GovTech\s*Radar\s*:\s*", "", (cand or "").strip(), flags=re.IGNORECASE).strip()
+        t = re.sub(r"^CS\s*GovTech\s*Radar\s*:\s*", "", _collapse_spaces(cand), flags=re.IGNORECASE).strip()
         if t:
             cleaned_cands.append(t)
 
@@ -67,14 +94,13 @@ def pick_search_first_title(job: VerifiedJob, pkg: VideoPackage, max_len: int = 
             return cand
 
     if cleaned_cands:
-        # Word-safe trim within max_len
-        trimmed = cleaned_cands[0][:max_len].rsplit(" ", 1)[0].strip(" -|:,")
+        trimmed = _word_safe_trim(cleaned_cands[0], max_len)
         if trimmed:
             return trimmed
 
     org_short = job.organization.split("(")[0].strip()
-    fallback = f"{org_short} {job.job_title} 2026 | Eligibility & Pay"
-    return fallback[:max_len].rsplit(" ", 1)[0]
+    fallback = f"{org_short} {job.job_title} | Eligibility & Pay"
+    return _word_safe_trim(fallback, max_len)
 
 
 def _normalize_hashtags(tags: list[str], extra: tuple[str, ...] = ()) -> list[str]:
@@ -198,15 +224,18 @@ def build_seo_short_metadata(
     """Build Short-specific punchy title, Long-Form funnel description, and engagement comment."""
     org_short = _short_org_label(job.organization)
     full_org = job.organization.split("(")[0].strip()
-    raw_head = (pkg.short_scenes[0].headline if pkg.short_scenes else job.job_title).strip()
+    raw_head = _clean_short_headline(
+        pkg.short_scenes[0].headline if pkg.short_scenes else job.job_title,
+        fallback_title=job.job_title,
+    )
+    head_low = raw_head.lower()
     is_synthetic_brand = org_short.lower().startswith("cs govtech") or full_org.lower().startswith("cs govtech")
-    if is_synthetic_brand or org_short.lower() in raw_head.lower() or full_org.lower() in raw_head.lower():
+    known_other_org = any(k in head_low for k in ("cdac", "c-dac", "isro", "drdo", "nic", "nielit", "bhel", "bel", "iit", "nit", "ibps", "sbi", "nfsu", "aiims"))
+    if is_synthetic_brand or org_short.lower() in head_low or full_org.lower() in head_low or known_other_org:
         core = raw_head
     else:
         core = f"{org_short}: {raw_head}"
-    core = re.sub(r"#Shorts", "", core, flags=re.IGNORECASE).strip(" -|:")
-    if len(core) > 64:
-        core = core[:64].rsplit(" ", 1)[0].strip(" -|:")
+    core = _word_safe_trim(core, 56)
     short_title = f"{core} #Shorts"
 
     long_title = pick_search_first_title(job, pkg, max_len=65)

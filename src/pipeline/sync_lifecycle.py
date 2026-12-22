@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 
+from src.growth.analytics_learner import run_analytics_learning
 from src.integrations.sheets_client import SheetsClient
 from src.integrations.youtube_uploader import fetch_recent_video_stats
 
@@ -21,6 +22,11 @@ def run_lifecycle_sync() -> None:
     stats = fetch_recent_video_stats(max_results=15)
     if stats:
         sheets.append_analytics_rows(stats)
+    try:
+        rep = run_analytics_learning()
+        logger.info("Analytics learning updated: %d videos analyzed.", rep.get("total_videos_analyzed", 0))
+    except Exception as exc:
+        logger.warning("Analytics learning skipped cleanly: %s", exc)
     logger.info("Lifecycle sync done. Expired jobs closed: %d | Videos synced: %d", closed, len(stats))
 
 
