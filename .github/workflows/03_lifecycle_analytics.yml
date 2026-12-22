@@ -37,6 +37,19 @@ jobs:
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
         run: python -m src.pipeline.sync_lifecycle
 
+      - name: Upload Phase 2 Analytics Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase2-analytics-reports
+          path: |
+            output/analytics_learning_report.json
+            output/phase2_analytics_report.json
+            output/weekly_growth_recommendations.md
+            output/ab_experiments_queue.json
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Prevent GitHub 60-Day Cron Auto-Pause
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |

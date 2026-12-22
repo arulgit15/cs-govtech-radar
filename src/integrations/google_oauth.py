@@ -18,9 +18,37 @@ GOOGLE_OAUTH_SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube.readonly",
     "https://www.googleapis.com/auth/youtube.force-ssl",
+    "https://www.googleapis.com/auth/yt-analytics.readonly",
     "https://www.googleapis.com/auth/spreadsheets",
     "https://www.googleapis.com/auth/drive",
 ]
+
+
+def get_granted_oauth_scopes(creds: Optional[Credentials] = None) -> set[str]:
+    """Return granted OAuth scopes for the active access token via Google tokeninfo."""
+    try:
+        import httpx
+
+        active = creds or get_google_oauth_credentials()
+        if not active or not active.token:
+            return set()
+        resp = httpx.get(
+            "https://oauth2.googleapis.com/tokeninfo",
+            params={"access_token": active.token},
+            timeout=10.0,
+        )
+        if resp.status_code != 200:
+            return set()
+        raw_scope = str(resp.json().get("scope", ""))
+        return {s.strip() for s in raw_scope.split() if s.strip()}
+    except Exception as exc:
+        logger.debug("Could not inspect OAuth tokeninfo scopes: %s", exc)
+        return set()
+
+
+def has_oauth_scope(scope_url: str, creds: Optional[Credentials] = None) -> bool:
+    """Check whether the active refresh token currently holds a specific OAuth scope."""
+    return scope_url in get_granted_oauth_scopes(creds)
 
 
 def get_google_oauth_credentials() -> Optional[Credentials]:
