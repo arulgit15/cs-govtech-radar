@@ -235,7 +235,7 @@ async def run_radar(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="CS GovTech Radar Scanner")
+    parser = argparse.ArgumentParser(description="LucidPrep Scanner")
     parser.add_argument("--vip-only", action="store_true", help="Fast scan top 25 Tier-1 portals + breaking feeds")
     args = parser.parse_args()
     asyncio.run(run_radar(vip_only=args.vip_only))

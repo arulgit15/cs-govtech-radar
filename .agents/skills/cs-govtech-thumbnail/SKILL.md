@@ -4,10 +4,10 @@ description: >-
   Generates 3 distinct, non-static 1280x720 high-CTR YouTube thumbnails using
   Gemini Art Director layout selection, bespoke inline SVG sector artwork,
   Playwright HTML-to-PNG rendering, and YouTube timestamp safe-zone validation.
-  Use whenever creating or updating thumbnails for CS GovTech Radar videos.
+  Use whenever creating or updating thumbnails for LucidPrep videos.
 ---
 
-# CS GovTech Radar Dynamic Thumbnail Skill
+# LucidPrep Dynamic Thumbnail Skill
 
 Never generate repetitive single-template thumbnails. For every video, produce **3 visually distinct 1280x720 PNG variants** so the creator can run YouTube Studio's *Test & Compare* A/B testing.
 

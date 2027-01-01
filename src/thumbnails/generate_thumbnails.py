@@ -324,7 +324,7 @@ def plan_thumbnail_variants(
     try:
         client = genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1beta"))
         prompt = f"""
-Act as a high-CTR YouTube Thumbnail Art Director for Indian CS/IT students (@CSGovTechRadar).
+Act as a high-CTR YouTube Thumbnail Art Director for Indian CS/IT students (@LucidPrep).
 Design 3 VISUALLY DIFFERENT thumbnail concepts for this verified recruitment (NEVER repeat 2 identical archetypes):
 Job: {job.organization} | {job.job_title} | Type: {job.recruitment_type} | Vacancies: {job.vacancy_count} | Pay: {job.salary} | GATE: {job.gate_required} | BTech: {job.degree_matrix.btech_cse} | MCA: {job.degree_matrix.mca} | BCA: {job.degree_matrix.bca}
 
@@ -545,7 +545,7 @@ def build_thumbnail_html(
   <div class="poster-bottom">
     <div class="bottom-left">
       <div class="sub-yellow-strip">{html.escape(bottom_hook)}</div>
-      <div class="brand-tag">CS GOVTECH RADAR • OFFICIAL NOTIFICATION</div>
+      <div class="brand-tag">LUCIDPREP • OFFICIAL NOTIFICATION</div>
     </div>
     <div class="post-pay-box">
       <div class="pp-main">{html.escape(right_metric_label[:18])}</div>

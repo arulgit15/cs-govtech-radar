@@ -185,7 +185,7 @@ def produce_and_upload_next_class(upload: bool = True, offline_only: bool = Fals
         f"• Topic: {entry['topic_headline']}\n"
         f"• Unit: {entry['unit_badge']}\n"
         f"• Format: Student Handwritten A4 Notebook Notes + Captions + Practice MCQs\n\n"
-        f"#ICAR #ASRB #ICARIT #CSGovTechRadar #GovtITExam"
+        f"#ICAR #ASRB #ICARIT #LucidPrep #GovtITExam"
     )
     pinned = (
         f"📌 {entry['unit_badge']} — {entry['topic_headline']}\n"
@@ -198,7 +198,7 @@ def produce_and_upload_next_class(upload: bool = True, offline_only: bool = Fals
             video_path=out_mp4,
             title=entry["title"],
             description=desc,
-            tags=["ICAR", "ASRB T4", "ICAR IT", "CSGovTechRadar", "DBMS", "Computer Science"],
+            tags=["ICAR", "ASRB T4", "ICAR IT", "LucidPrep", "DBMS", "Computer Science"],
             thumbnail_path=thumb_path,
             srt_path=srt_path if srt_path.exists() else None,
             comment_text=pinned,

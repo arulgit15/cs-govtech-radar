@@ -231,7 +231,7 @@ def run_analytics_learning(csv_path: Optional[Path] = None, out_path: Optional[P
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate real-data CS GovTech Radar analytics learning report")
+    parser = argparse.ArgumentParser(description="Generate real-data LucidPrep analytics learning report")
     parser.add_argument("--csv", default="", help="Optional path to YouTube Studio exported CSV")
     args = parser.parse_args()
     rep = run_analytics_learning(csv_path=Path(args.csv) if args.csv else None)

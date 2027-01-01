@@ -1,1 +1,1 @@
-"""Core package for CS GovTech Radar automation."""
+"""Core package for LucidPrep automation."""

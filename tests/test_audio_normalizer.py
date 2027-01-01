@@ -61,7 +61,8 @@ def test_try_piper_fallback_uses_synthesize_wav_and_produces_valid_wav(tmp_path,
 
 
 def test_phonetics_lakh_currency_and_scene_prosody():
-    norm = normalize_for_tts("CSGovTechRadar covers C-DAC & C-DOT paying ₹1,77,500 for JRF!")
+    norm = normalize_for_tts("LucidPrep and CSGovTechRadar cover C-DAC & C-DOT paying ₹1,77,500 for JRF!")
+    assert "Lucid Prep" in norm
     assert "CS GovTech Radar" in norm
     assert "See Dak" in norm
     assert "See Dot" in norm

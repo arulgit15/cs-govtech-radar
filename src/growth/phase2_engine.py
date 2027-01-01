@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 MIN_SAMPLE_SIZE = 5
 MIN_VIEWS_FOR_SCORE = 10
 
-# Priority topic rules aligned with @CSGovTechRadar strategic focus
+# Priority topic rules aligned with @LucidPrep strategic focus
 TOPIC_RULES: list[tuple[str, str]] = [
     ("no_gate", r"\bno[\s-]?gate\b|\bwithout\s+gate\b"),
     ("permanent_faculty", r"\bpermanent\b.*\b(?:faculty|professor)\b|\b(?:faculty|professor)\b.*\bpermanent\b"),
@@ -323,7 +323,7 @@ def build_weekly_recommendations(
 
 def _render_weekly_markdown(report: dict[str, Any]) -> str:
     lines = [
-        "# CS GovTech Radar — Phase 2 Weekly Growth Recommendations",
+        "# LucidPrep — Phase 2 Weekly Growth Recommendations",
         f"*Generated:* `{report['generated_at']}` | *Videos Analyzed:* `{report['total_videos']}` | *DB Snapshots:* `{report['db_snapshot_count']}`",
         "",
         "## Analytics Coverage",
@@ -468,7 +468,7 @@ def run_phase2_analytics(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run CS GovTech Radar Phase 2 Analytics Engine")
+    parser = argparse.ArgumentParser(description="Run LucidPrep Phase 2 Analytics Engine")
     parser.add_argument("--csv", default="", help="Optional YouTube Studio Content CSV export path")
     args = parser.parse_args()
     rep = run_phase2_analytics(csv_path=Path(args.csv) if args.csv else None)

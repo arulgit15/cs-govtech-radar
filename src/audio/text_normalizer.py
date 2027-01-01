@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 ACRONYM_MAP = {
+    r"\bLucidPrep\b": "Lucid Prep",
     r"\bCSGovTechRadar\b": "CS GovTech Radar",
     r"\bC-?DAC\b": "See Dak",
     r"\bC-?DOT\b": "See Dot",

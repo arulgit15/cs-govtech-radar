@@ -1,11 +1,11 @@
 /**
- * CS GovTech Radar - Zero-Cost Exact-IST GitHub Actions Dispatcher
+ * LucidPrep - Zero-Cost Exact-IST GitHub Actions Dispatcher
  *
  * Why this exists:
  * GitHub Actions' built-in `on: schedule:` often skips or delays runs by hours on free runners,
  * whereas `workflow_dispatch` starts in ~3 seconds every time.
  *
- * Setup (2 minutes inside your CS GovTech Radar Google Sheet):
+ * Setup (2 minutes inside your LucidPrep Google Sheet):
  * 1. Extensions -> Apps Script -> paste this file and Save.
  * 2. Project Settings (gear icon) -> Script Properties -> Add script property:
  *      Key:   GITHUB_PAT

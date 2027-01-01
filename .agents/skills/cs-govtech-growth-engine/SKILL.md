@@ -1,16 +1,16 @@
 ---
 name: cs-govtech-growth-engine
 description: >-
-  Master Prompt operating doctrine for @CSGovTechRadar YouTube Growth Engine:
+  Master Prompt operating doctrine for @LucidPrep YouTube Growth Engine:
   official-source research, value-over-quantity topic selection, 3 titles + 3
   thumbnail concepts (3-5 powerful words), 5-second cold hooks, 30-45s Shorts,
   YouTube SEO, 100-point QC gate (>= 80 to publish), Analytics Learning without
   fabricated metrics, and structured stage-by-stage JSON outputs.
 ---
 
-# CS GovTech Radar — Master YouTube Growth Engine
+# LucidPrep — Master YouTube Growth Engine
 
-Every pipeline run and agent session producing `@CSGovTechRadar` content must enforce these 12 standards:
+Every pipeline run and agent session producing `@LucidPrep` content must enforce these 12 standards:
 
 1. **Research:** Current CS/IT govt jobs, PSUs, IIT/NIT, Scientist & technical roles from official sources only (`.gov.in`, `.nic.in`, `.ac.in`, `.res.in`, `.edu.in`, seeded PSU/Bank portals). Verify vacancies, eligibility, salary, age, deadline, and apply URL. Zero fabrication. Reject expired/duplicate/unverified notices.
 2. **Topic Selection:** Score audience relevance, search potential, career value, urgency, and uniqueness. Value over upload quantity; skip repetitive/low-interest 1-post filler notices.

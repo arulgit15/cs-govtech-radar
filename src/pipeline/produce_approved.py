@@ -53,9 +53,9 @@ def _with_animated_outro(scenes: list[SceneSpec], job: VerifiedJob, is_short: bo
         highlight_badge="Official Links Below",
         bullets=[],
         narration=(
-            f"Comment your degree below, share this alert, and subscribe to CS GovTech Radar!"
+            f"Comment your degree below, share this alert, and subscribe to LucidPrep!"
             if is_short
-            else f"Found this {org_short} breakdown useful? Tap Like, comment your degree BTech, MCA, or BCA below, share with friends, and subscribe to CS GovTech Radar!"
+            else f"Found this {org_short} breakdown useful? Tap Like, comment your degree BTech, MCA, or BCA below, share with friends, and subscribe to LucidPrep!"
         ),
     )
     return list(scenes) + [outro]

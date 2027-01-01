@@ -45,7 +45,7 @@ def test_deterministic_package_and_scene_html():
     assert "kpi-tile" in hook_html
     assert 'class="org-logo" src="data:image/png;base64,ABC"' in hook_html
     html_out = build_scene_html(pkg.long_scenes[2], job, total_scenes=len(pkg.long_scenes))
-    assert "CS GOVTECH RADAR" in html_out
+    assert "LUCIDPREP" in html_out
     assert "BTech CSE" in html_out
     short_html = build_scene_html(pkg.short_scenes[0], job, total_scenes=len(pkg.short_scenes), is_short=True)
     assert "100px 140px 655px 54px" in short_html
@@ -90,7 +90,7 @@ def test_three_unique_thumbnail_archetypes_generated(tmp_path):
     for v in variants:
         thumb_html = build_thumbnail_html(v, job, logo_data_uri="data:image/png;base64,iVBORw0KGgo=")
         assert "width: 1280px; height: 720px;" in thumb_html
-        assert "CS GOVTECH RADAR" in thumb_html
+        assert "LUCIDPREP" in thumb_html
         assert "mascot-svg" in thumb_html
         assert "band-yellow" in thumb_html and "band-red" in thumb_html
         assert "data:image/png;base64," in thumb_html
@@ -129,7 +129,7 @@ def test_three_unique_thumbnail_archetypes_generated(tmp_path):
 def test_seo_formatter_chapters_urls_and_shorts_bridge(tmp_path):
     job = _sample_job()
     pkg = build_deterministic_video_package(job)
-    pkg.recommended_title = "CS GovTech Radar: ISRO Scientist CS Recruitment 2026 Permanent Level-10 Guide"
+    pkg.recommended_title = "LucidPrep: ISRO Scientist CS Recruitment 2026 Permanent Level-10 Guide"
     pkg.description = "Summary line. Portal: https://www.isro.gov.in/Careers.htmlOfficial PDF: https://www.isro.gov.in/advt.pdf"
     pkg.pinned_comment = "Apply: https://dic.gov.in/careersCentre for Dev"
 
@@ -145,7 +145,7 @@ def test_seo_formatter_chapters_urls_and_shorts_bridge(tmp_path):
     assert "00:20 " in chapters
 
     long_meta = build_seo_long_metadata(job, pkg, auds)
-    assert not long_meta["title"].startswith("CS GovTech Radar:")
+    assert not long_meta["title"].startswith("LucidPrep:")
     assert len(long_meta["title"]) <= 72
     assert "CHAPTERS:\n00:00 " in long_meta["description"]
     assert "#" in long_meta["description"].splitlines()[-1]
@@ -257,10 +257,10 @@ def test_short_acronym_title_and_playlist_409_retry_and_queue_priority(monkeypat
     assert len(l1) <= 14 and len(l2) <= 14
     short_with_cue = build_seo_short_metadata(breaking_job, pkg, long_url="https://youtu.be/abc123")
     assert "On Mobile? Tap Related Video or Search:" in short_with_cue["description"]
-    assert "example.com" not in sanitize_url_newlines("Links:\nhttps://csgovtechradar.example.com/res\nhttps://www.ncs.gov.in/")
-    eg_job = _sample_job().model_copy(update={"organization": "CS GovTech Radar Guide"})
+    assert "example.com" not in sanitize_url_newlines("Links:\nhttps://lucidprep.example.com/res\nhttps://www.ncs.gov.in/")
+    eg_job = _sample_job().model_copy(update={"organization": "LucidPrep Guide"})
     eg_meta = build_seo_short_metadata(eg_job, pkg)
-    assert not eg_meta["title"].startswith("CS GovTech Radar")
+    assert not eg_meta["title"].startswith("LucidPrep")
 
 
 def test_failed_upload_keeps_retry_eligibility(monkeypatch):

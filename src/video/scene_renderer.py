@@ -478,7 +478,7 @@ def build_scene_html(
 </head>
 <body>
   <div class="topbar">
-    <div class="brand">{logo_html}<span>CS GOVTECH RADAR</span></div>
+    <div class="brand">{logo_html}<span>LUCIDPREP</span></div>
     <div class="pills">
       <span class="pill {nature_cls}">{html.escape(job.recruitment_type.upper())}</span>
       <span class="pill">SCENE {scene.scene_id}/{total_scenes}</span>

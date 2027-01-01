@@ -1,13 +1,13 @@
 ---
 name: cs-govtech-radar
 description: >-
-  Enforces CS GovTech Radar standards for Indian Computer Science & IT
+  Enforces LucidPrep standards for Indian Computer Science & IT
   government recruitment discovery, zero-hallucination PDF verification,
   0-100 Opportunity Scoring, and 17-point educational script synthesis.
-  Use when scraping, verifying, scoring, or scripting content for @CSGovTechRadar.
+  Use when scraping, verifying, scoring, or scripting content for @LucidPrep.
 ---
 
-# CS GovTech Radar Core Standards
+# LucidPrep Core Standards
 
 ## Non-Negotiable Verification Rules
 1. **Official Sources Only:** Only `.gov.in`, `.nic.in`, `.ac.in`, `.res.in`, `.edu.in`, or verified PSU/Bank corporate domains in `config/org_master_seed.json` are valid primary sources.

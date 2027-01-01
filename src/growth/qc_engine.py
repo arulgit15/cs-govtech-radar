@@ -147,7 +147,7 @@ def evaluate_video_qc(
     # 3. Title & Thumbnail (20 pts)
     title_thumb = 0
     title = str(seo_meta.get("title", "")).strip()
-    if title and not title.lower().startswith("cs govtech radar:") and "  " not in title:
+    if title and not title.lower().startswith(("lucidprep:", "cs govtech radar:")) and "  " not in title:
         title_thumb += 6
     else:
         issues.append(f"Title formatting flaw: {title!r}")

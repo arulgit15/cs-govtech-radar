@@ -98,7 +98,7 @@ def ensure_and_add_to_playlist(
                 body={
                     "snippet": {
                         "title": playlist_title[:140],
-                        "description": f"Verified Indian CS & IT Govt Jobs curated by CS GovTech Radar: {playlist_title}",
+                        "description": f"Verified Indian CS & IT Govt Jobs curated by LucidPrep: {playlist_title}",
                     },
                     "status": {"privacyStatus": "public"},
                 },
@@ -227,7 +227,7 @@ def fetch_recent_video_stats(
     max_results: int = 15,
     min_published_after: str = "2026-11-28T00:00:00Z",
 ) -> list[dict[str, Any]]:
-    """Fetch public view/like/comment counters for active CS GovTech Radar channel uploads."""
+    """Fetch public view/like/comment counters for active LucidPrep channel uploads."""
     yt = get_youtube_service()
     if not yt:
         return []

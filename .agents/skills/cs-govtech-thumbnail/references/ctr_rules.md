@@ -1,4 +1,4 @@
-# High-CTR YouTube Thumbnail Rules (CS GovTech Radar)
+# High-CTR YouTube Thumbnail Rules (LucidPrep)
 
 1. **Title + Thumbnail Complementarity:** Never copy the full YouTube title into the thumbnail. Thumbnail carries **2 to 4 punchy words** max; Title carries searchable keywords.
 2. **Mobile Legibility (`168x94 px` Rule):** Hero headline font size on the `1280x720` canvas must be `>= 72px` with high-contrast background separation.

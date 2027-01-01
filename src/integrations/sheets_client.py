@@ -1,4 +1,4 @@
-"""Google Sheets database client (4-tab CS GovTech Radar OS with Evergreen & Roundup support)."""
+"""Google Sheets database client (4-tab LucidPrep OS with Evergreen & Roundup support)."""
 
 from __future__ import annotations
 
@@ -100,7 +100,7 @@ def _load_evergreen_seed() -> list[dict[str, Any]]:
 
 
 class SheetsClient:
-    """Thin gspread wrapper for reading/updating CS GovTech Radar Google Sheets."""
+    """Thin gspread wrapper for reading/updating LucidPrep Google Sheets."""
 
     def __init__(self, spreadsheet: gspread.Spreadsheet):
         self.sheet = spreadsheet

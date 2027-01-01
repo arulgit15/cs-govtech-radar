@@ -220,7 +220,7 @@ def build_deterministic_video_package(job: VerifiedJob) -> VideoPackage:
                 f"{job.deadline or 'the official closing date'}. In short, apply if "
                 f"{job.verdict_apply_if or 'your exact qualification is listed and the tenure fits your goal'}, "
                 f"and skip if {job.verdict_skip_if or 'you do not meet the mandatory clauses'}. "
-                f"Verified official links are in the pinned comment and description. Subscribe to CS GovTech Radar so you never miss our Sunday recruitment roundup."
+                f"Verified official links are in the pinned comment and description. Subscribe to LucidPrep so you never miss our Sunday recruitment roundup."
             ),
         ),
     ]
@@ -271,8 +271,8 @@ def build_deterministic_video_package(job: VerifiedJob) -> VideoPackage:
         f"- Career Page: {job.official_url}\n"
         f"- Notification PDF: {job.notification_pdf or job.official_url}\n"
         f"- Apply Portal: {job.apply_portal_url or job.official_url}\n\n"
-        f"Disclaimer: Independent educational analysis by CS GovTech Radar. Always verify the latest corrigenda on the official portal.\n\n"
-        f"#CSGovTechRadar #CSGovtJobs #PSUJobs #BTechCSE #MCAJobs"
+        f"Disclaimer: Independent educational analysis by LucidPrep. Always verify the latest corrigenda on the official portal.\n\n"
+        f"#LucidPrep #CSGovtJobs #PSUJobs #BTechCSE #MCAJobs"
     )
 
     pinned = (
@@ -308,7 +308,7 @@ def build_deterministic_video_package(job: VerifiedJob) -> VideoPackage:
             "03:00 Salary & Selection Process",
             "04:30 Dates, Traps & Final Verdict",
         ],
-        hashtags=["#CSGovTechRadar", "#CSGovtJobs", "#PSUJobs", "#BTechCSE", "#MCAJobs"],
+        hashtags=["#LucidPrep", "#CSGovtJobs", "#PSUJobs", "#BTechCSE", "#MCAJobs"],
         pinned_comment=pinned,
         community_post=community,
         long_scenes=long_scenes,
@@ -329,7 +329,7 @@ def generate_video_package(job: VerifiedJob) -> VideoPackage:
     cur_date = today_ist().isoformat()
     cur_year = today_ist().year
     prompt = f"""
-You are the lead scriptwriter and SEO strategist for "CS GovTech Radar" (@CSGovTechRadar), an authoritative Indian English YouTube channel for CS, IT, BTech, MCA, BCA, BSc/MSc CS, Diploma, CS Teaching, and CS Research aspirants.
+You are the lead scriptwriter and SEO strategist for "LucidPrep" (@LucidPrep), an authoritative Indian English YouTube channel for CS, IT, BTech, MCA, BCA, BSc/MSc CS, Diploma, CS Teaching, and CS Research aspirants.
 Today's Date: {cur_date} (Current Year: {cur_year}).
 
 Produce a complete VideoPackage JSON from ONLY this verified job object (never invent facts, seats, dates, or placeholder URLs like example.com):
@@ -337,7 +337,7 @@ Produce a complete VideoPackage JSON from ONLY this verified job object (never i
 
 SCRIPT, TTS SPEECH, RETENTION & SEO RULES:
 1. Hook in first 5-8 seconds: start mid-action with organization + post + Permanent/Contractual + key degree/No-GATE hook. Zero slow channel intros or "Welcome to...".
-2. WRITE FOR THE EAR (Natural Spoken TTS): Use crisp 8-15 word spoken sentences, natural commas, question marks, and exclamation pauses. Always write "CS GovTech Radar" with spaces (never "CSGovTechRadar"). Never put markdown symbols, emojis, or raw URLs inside `narration`.
+2. WRITE FOR THE EAR (Natural Spoken TTS): Use crisp 8-15 word spoken sentences, natural commas, question marks, and exclamation pauses. Always write "Lucid Prep" with a space in narration (never "LucidPrep" mashed together). Never put markdown symbols, emojis, or raw URLs inside `narration`.
 3. RETENTION DEPTH (8.0-11.5 MINUTES — Mid-Roll Eligible Notification Walkthrough): Produce 11-13 rich `long_scenes` (100-135 spoken words each) teaching every official clause clearly like a human mentor reading the notification:
    - Cold Hook & Core Opportunity (Exact org, post, vacancy count, GATE/No-GATE, Fresher eligibility)
    - Organization & Career Growth Context (Permanent vs Contract stability & career ladder)
@@ -359,7 +359,7 @@ SCRIPT, TTS SPEECH, RETENTION & SEO RULES:
    - Scene 2-3 deliver Vacancy, Degree Filter & Last Date rapidly.
    - Final Short scene tells mobile viewers verbatim to check our channel's latest Long-Form breakdown video (by keyword title) + comment their degree, since Shorts links aren't clickable on mobile.
 6. SEARCH-FIRST HIGH-CTR SEO & EXAM POSTER THUMBNAILS:
-   - Generate `recommended_title` and 10 `seo_titles` under 72 characters each matching high-CTR Indian Govt IT format: `"<Org> Recruitment {cur_year} 🔥 <Post> Computer Science | Complete Eligibility"` or `"<Org> <Post> Notification OUT ({cur_year}) | CS/IT | Selection & Pay"`. NEVER start titles with "CS GovTech Radar:".
+   - Generate `recommended_title` and 10 `seo_titles` under 72 characters each matching high-CTR Indian Govt IT format: `"<Org> Recruitment {cur_year} 🔥 <Post> Computer Science | Complete Eligibility"` or `"<Org> <Post> Notification OUT ({cur_year}) | CS/IT | Selection & Pay"`. NEVER start titles with "LucidPrep:" or "CS GovTech Radar:".
    - In `description` and `pinned_comment`, put every URL on its OWN separate line with newline breaks so adjacent words never stick to URLs.
    - Provide `chapters`, 4-5 `hashtags`, `community_post`, and 3 `thumbnail_concepts` using 3 different archetypes from: DEGREE_MATRIX, HERO_STAMP, SPLIT_COMPARISON, CLAUSE_ZOOM, SECTOR_SCENE with ultra-short 2-4 word high-contrast `hero_text`.
 """
@@ -387,7 +387,7 @@ def generate_evergreen_package(topic_row: dict[str, Any]) -> tuple[VerifiedJob, 
 
     synthetic_job = VerifiedJob(
         job_id=idea_id,
-        organization="CS GovTech Radar Guide",
+        organization="LucidPrep Guide",
         org_category=bucket,
         job_title=topic,
         has_cs_it_post=True,
@@ -412,7 +412,7 @@ def generate_evergreen_package(topic_row: dict[str, Any]) -> tuple[VerifiedJob, 
     cur_date = today_ist().isoformat()
     cur_year = today_ist().year
     prompt = f"""
-You are the senior CS career strategist for "CS GovTech Radar" (@CSGovTechRadar).
+You are the senior CS career strategist for "LucidPrep" (@LucidPrep).
 Today's Date: {cur_date} (Current Year: {cur_year}). Always reference {cur_year} (NEVER 2024 or 2025) in titles and scripts, and NEVER invent fake/placeholder URLs such as example.com.
 Write a complete, deeply practical, non-generic YouTube VideoPackage JSON for this Evergreen Indian CS/IT Government Career topic:
 
@@ -424,10 +424,10 @@ Suggested Title Anchor: {suggested_title}
 
 RULES:
 1. Do NOT invent fake active job openings or fake current vacancies; teach the real structural paths, recurring organizations (ISRO, NIC, NIELIT, DRDO, BARC, IBPS SO IT, SEBI, SSC, RRB JE IT, KVS/DSSSB PGT CS, IITs, CU-Chayan, State PSCs), legal degree equivalence rules, realistic pay/cutoff context, and actionable 90-day preparation roadmaps.
-2. WRITE FOR THE EAR: Crisp 8-15 word spoken Indian-English sentences with commas, question marks, and exclamation pauses; always write "CS GovTech Radar" with spaces (never "CSGovTechRadar"). Never put markdown/emojis/raw URLs inside `narration`.
+2. WRITE FOR THE EAR: Crisp 8-15 word spoken Indian-English sentences with commas, question marks, and exclamation pauses; always write "Lucid Prep" with a space in narration (never "LucidPrep"). Never put markdown/emojis/raw URLs inside `narration`.
 3. RETENTION MASTERCLASS (5-7 MINUTES): Produce 8-10 structured `long_scenes` (70-100 spoken words each): 5-sec cold HOOK -> Core Career Map -> Degree-by-Degree Eligibility (BTech/MCA/BCA/BSc/Diploma) -> Top Recruiting Orgs -> In-Hand Salary & Promotion Reality -> Syllabus & Exam Pattern -> Mistakes to Avoid -> 90-Day Action Plan + Like/Comment/Subscribe CTAs.
 4. SHORTS SCROLL-STOPPER (3-4 punchy `short_scenes`, 25-36s total): Scene 1 opens inside 1.5 seconds (<= 12 words, shocking career fact or degree hook, NO "Welcome"); keep headlines <= 4 words and badges <= 3 words, telling viewers to search the channel for the full guide.
-5. Make `recommended_title` and 10 `seo_titles` <= 65 chars starting with exact high-search keywords (NEVER starting with "CS GovTech Radar:"). Put every URL on its own separate newline in `description` & `pinned_comment`, plus chapters, 4-5 hashtags, community_post, and 3 distinct thumbnail concepts (2-4 word `hero_text`).
+5. Make `recommended_title` and 10 `seo_titles` <= 65 chars starting with exact high-search keywords (NEVER starting with "LucidPrep:" or "CS GovTech Radar:"). Put every URL on its own separate newline in `description` & `pinned_comment`, plus chapters, 4-5 hashtags, community_post, and 3 distinct thumbnail concepts (2-4 word `hero_text`).
 """
     raw_json = _generate_with_retry(client, prompt, VideoPackage, temperature=0.4)
     pkg = VideoPackage.model_validate_json(raw_json)
@@ -483,16 +483,16 @@ def generate_weekly_roundup_package(
     cur_date = today_ist().isoformat()
     show_title = "Top Active CS & IT Govt Openings Closing Soon" if compilation_mode else 'Sunday "Weekly CS Recruitment Radar"'
     prompt = f"""
-You are producing the {show_title} video for @CSGovTechRadar (Today: {cur_date}).
+You are producing the {show_title} video for @LucidPrep (Today: {cur_date}).
 Summarize ONLY these verified active CS/IT notifications (do NOT add or invent any others):
 {json.dumps(compact, indent=2)}
 
 RULES:
 1. Cold hook in first 5 seconds summarizing total live CS/IT drives, No-GATE options & highlighted degrees.
-2. Produce 10-12 rich `long_scenes` (95-120 spoken words each) with an Opening Opportunity Matrix + 1 dedicated deep walkthrough per top live CS/IT drive (Exact Posts, Degree Rules, Pay & Deadline) + Apply-vs-Skip Priority Order & Subscribe CTA. Write crisp 8-15 word spoken TTS sentences; always write "CS GovTech Radar" with spaces.
+2. Produce 10-12 rich `long_scenes` (95-120 spoken words each) with an Opening Opportunity Matrix + 1 dedicated deep walkthrough per top live CS/IT drive (Exact Posts, Degree Rules, Pay & Deadline) + Apply-vs-Skip Priority Order & Subscribe CTA. Write crisp 8-15 word spoken TTS sentences; always write "Lucid Prep" with a space in narration.
 3. Clearly state Permanent vs Contract and exact Last Date for each.
 4. Also produce 3-4 punchy `short_scenes` (25-35s total) opening inside 1.5s with top closing deadlines + Search Channel CTA.
-5. Make `recommended_title` and `seo_titles` <= 65 chars starting with high-CTR searchable keywords (e.g. "Top {min(len(active_jobs), 6)} Active CS Govt Jobs Closing Soon ({today_ist().year})"), NEVER starting with "CS GovTech Radar:".
+5. Make `recommended_title` and `seo_titles` <= 65 chars starting with high-CTR searchable keywords (e.g. "Top {min(len(active_jobs), 6)} Active CS Govt Jobs Closing Soon ({today_ist().year})"), NEVER starting with "LucidPrep:" or "CS GovTech Radar:".
 6. Put all real official URLs each on their OWN separate newline inside `description` and `pinned_comment` (never invent placeholder URLs like example.com and never inside `narration`).
 """
     raw_json = _generate_with_retry(client, prompt, VideoPackage, temperature=0.3)

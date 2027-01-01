@@ -1,4 +1,4 @@
-# CS GovTech Radar (`@CSGovTechRadar`) — $0 Automated YouTube OS
+# LucidPrep (`@LucidPrep`) — $0 Automated YouTube OS
 
 100% Free-Tier automated pipeline for **CS, IT, BTech, MCA, BCA, BSc/MSc CS & Diploma** government & PSU recruitment intelligence in India.
 

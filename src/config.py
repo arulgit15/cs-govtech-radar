@@ -1,4 +1,4 @@
-"""Configuration loader for CS GovTech Radar."""
+"""Configuration loader for LucidPrep."""
 
 from __future__ import annotations
 

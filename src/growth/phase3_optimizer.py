@@ -1,4 +1,4 @@
-"""CS GovTech Radar — Phase 3: Autonomous Growth Optimization Engine.
+"""LucidPrep — Phase 3: Autonomous Growth Optimization Engine.
 
 Extends Phase 2 WITHOUT rebuilding, deleting videos, altering schedules, or
 mixing QCScoreBreakdown with analytics performance_score.
@@ -460,7 +460,7 @@ def _render_phase3_markdown(report: dict[str, Any]) -> str:
     oa = report["oauth_scope_audit"]
     cov = report["analytics_coverage"]
     lines = [
-        "# CS GovTech Radar — Phase 3 Weekly Growth Report",
+        "# LucidPrep — Phase 3 Weekly Growth Report",
         f"*Generated:* `{report['generated_at']}` | *Videos:* `{report['total_videos']}` | *DB Snapshots:* `{report['db_snapshot_count']}`",
         "",
         "## 1. OAuth & Analytics Coverage",
@@ -580,7 +580,7 @@ def run_phase3_optimization(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="CS GovTech Radar Phase 3 Autonomous Growth Optimizer")
+    parser = argparse.ArgumentParser(description="LucidPrep Phase 3 Autonomous Growth Optimizer")
     parser.add_argument("--csv", default="", help="Optional YouTube Studio Content CSV export to merge idempotently")
     parser.add_argument("--check-scopes", action="store_true", help="Only run OAuth scope health check")
     parser.add_argument("--no-refresh", action="store_true", help="Analyze existing SQLite snapshots without API fetch")

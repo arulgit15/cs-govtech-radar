@@ -85,7 +85,7 @@ def pick_search_first_title(job: VerifiedJob, pkg: VideoPackage, max_len: int = 
     candidates = [pkg.recommended_title] + list(pkg.seo_titles or [])
     cleaned_cands: list[str] = []
     for cand in candidates:
-        t = re.sub(r"^CS\s*GovTech\s*Radar\s*:\s*", "", _collapse_spaces(cand), flags=re.IGNORECASE).strip()
+        t = re.sub(r"^(?:Lucid\s*Prep|CS\s*GovTech\s*Radar)\s*:\s*", "", _collapse_spaces(cand), flags=re.IGNORECASE).strip()
         if t:
             cleaned_cands.append(t)
 
@@ -172,7 +172,7 @@ def build_seo_long_metadata(
     links_block = _official_links_block(job, clean_desc)
     hashtags = _normalize_hashtags(
         pkg.hashtags,
-        extra=("CSGovtJobs", "BTechCSE", "MCAJobs", "CSGovTechRadar"),
+        extra=("CSGovtJobs", "BTechCSE", "MCAJobs", "LucidPrep"),
     )
     bottom_hashtags = " ".join(hashtags[:5])
 
@@ -229,7 +229,7 @@ def build_seo_short_metadata(
         fallback_title=job.job_title,
     )
     head_low = raw_head.lower()
-    is_synthetic_brand = org_short.lower().startswith("cs govtech") or full_org.lower().startswith("cs govtech")
+    is_synthetic_brand = org_short.lower().startswith(("lucidprep", "cs govtech")) or full_org.lower().startswith(("lucidprep", "cs govtech"))
     known_other_org = any(k in head_low for k in ("cdac", "c-dac", "isro", "drdo", "nic", "nielit", "bhel", "bel", "iit", "nit", "ibps", "sbi", "nfsu", "aiims"))
     if is_synthetic_brand or org_short.lower() in head_low or full_org.lower() in head_low or known_other_org:
         core = raw_head

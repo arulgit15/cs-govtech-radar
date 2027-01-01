@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 ASSETS_LOGOS_DIR = ROOT_DIR / "assets" / "logos"
 WIKI_API = "https://en.wikipedia.org/w/api.php"
 HTTP_HEADERS = {
-    "User-Agent": "CSGovTechRadarBot/1.0 (https://youtube.com/@csgovtechradar; educational-career-radar)"
+    "User-Agent": "LucidPrepBot/1.0 (https://youtube.com/@LucidPrep; educational-career-radar)"
 }
 
 BAD_WIKI_TOKENS = (

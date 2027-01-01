@@ -138,7 +138,7 @@ export const A4NotebookPage: React.FC<{
       {/* Bottom Thin Ink Progress Tracker */}
       <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 8 }}>
         <span style={{ fontFamily: "'Patrick Hand', cursive", fontSize: 22, color: INK_HEX.blue }}>
-          CS GovTech Radar Classroom Notes
+          LucidPrep Classroom Notes
         </span>
         <div style={{ flex: 1, height: 7, background: "rgba(29,78,216,0.14)", borderRadius: 99, overflow: "hidden" }}>
           <div style={{ width: `${progressPct}%`, height: "100%", background: "#DC2626" }} />
