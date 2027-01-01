@@ -13,7 +13,7 @@ from urllib.parse import urljoin, urlparse
 from bs4 import BeautifulSoup
 import httpx
 
-from src.config import CONFIG_DIR
+from src.config import CONFIG_DIR, load_org_master
 from src.radar.scraper import DiscoveredNotice, fetch_portal_notices
 from src.radar.verifier import extract_hostname, is_official_domain, match_seeded_org
 
@@ -26,9 +26,17 @@ _THIRD_PARTY_CS_RE = re.compile(
     r"associate\s+professor|pgt\s+cs|jrf|srf|project\s+associate|gate\b|ibps\s+so|sbi\s+so|"
     r"specialist\s+officer|isro|drdo|barc|nic\b|nielit|cdac|c-dot|cert-in|bel\b|ecil|ongc|"
     r"iocl|ntpc|pgcil|bhel|sail|cris|oicl|nabard|nabfid|stockholding|emrs|dsssb|nmrc|dmrc|"
-    r"rrb\s+je|railway\s+board|btsc|bisag|aai\b|sidbi|lic\s+aao|sebi\b|mppgcl|gsssb|nsic|indian\s+ports)\b",
+    r"rrb\s+je|railway\s+board|btsc|bisag|aai\b|sidbi|lic\s+aao|sebi\b|mppgcl|gsssb|nsic|indian\s+ports|"
+    r"biada|ukpsc|pstcl|hprca|crid|indian\s+navy|rcf\b)\b",
     re.IGNORECASE,
 )
+_YT_NOISE_RE = re.compile(
+    r"\b(mcq|mcqs|part[\s-]?\d+|top\s+\d+\s+question|exam\s+date|result\s+date|"
+    r"paper\s+trends|pyq|previous\s+year|syllabus\s+analysis|timetable|mock\s+test|"
+    r"marathon|strategy|cut[\s-]?off|classes?|lecture|रट\s+लो|कब\s+होगी)\b",
+    re.IGNORECASE,
+)
+_SHORT_GENERIC_IDS = {"IT", "CS", "AI", "SE", "HR", "DU", "SCI", "BIS", "BEL", "HAL", "OIL", "REC", "SSA", "NVS", "KVS", "LIC", "SBI", "PNB", "BOB", "NIC", "PSC", "RRB", "AAI", "BHU", "JNU", "MDI", "SAC", "DIC", "EIL"}
 _SKIP_TITLE_RE = re.compile(
     r"(admit[\s_-]?card|answer[\s_-]?key|question[\s_-]?paper|result|cut[\s_-]?off|"
     r"syllabus|selection[\s_-]?list|merit[\s_-]?list|exam[\s_-]?city|city[\s_-]?intimation|district[\s_-]?slip)",
@@ -96,14 +104,182 @@ def extract_official_urls_from_html(html_fragment: str, base_url: str = "") -> l
     return official_pdfs + official_pages
 
 
+def extract_matching_seeded_orgs(text: str, max_orgs: int = 8) -> list[dict[str, Any]]:
+    """Find ALL distinct seeded orgs mentioned in a video title or roundup chapter list."""
+    if not text:
+        return []
+    low = text.lower()
+    matched: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for org in load_org_master():
+        oid = (org.get("org_id") or "").upper()
+        if not oid or oid in seen:
+            continue
+        # Match full clean org name OR strict word-boundary acronym/org_id (avoid 2-3 char accidental hits on generic prose)
+        org_base = re.sub(r"\([^)]*\)", "", org.get("org_name", "")).strip().lower()
+        acronym_m = re.search(r"\(([^)]{2,14})\)", org.get("org_name", ""))
+        acronym = acronym_m.group(1).strip().lower() if acronym_m else ""
+        candidates = [c for c in (org_base, oid.lower().replace("_", " "), acronym) if c]
+        hit = False
+        for c in candidates:
+            if len(c) < 3:
+                continue
+            if len(c) == 3 and oid in _SHORT_GENERIC_IDS:
+                # Require uppercase acronym match in original text for 3-letter org IDs (e.g. "LIC", "NIC", "RRB", "BEL")
+                if re.search(rf"(?<![A-Za-z0-9]){re.escape(c.upper())}(?![A-Za-z0-9])", text):
+                    hit = True
+                    break
+            elif re.search(rf"(?<![a-z0-9]){re.escape(c)}(?![a-z0-9])", low):
+                hit = True
+                break
+        if hit and is_official_domain(org.get("careers_url", "")):
+            seen.add(oid)
+            matched.append(org)
+            if len(matched) >= max_orgs:
+                break
+    return matched
+
+
+def extract_youtube_video_official_signals(
+    videos: list[dict[str, str]],
+    source_name: str,
+) -> tuple[list[tuple[dict[str, Any], list[DiscoveredNotice]]], list[dict[str, Any]]]:
+    """Filter competitor YT videos strictly as early-warning triggers: keep ONLY official URLs & seeded org matches.
+
+    Returns (direct_official_notices, seeded_org_lookups) so non-official links (Telegram/blogs) are always dropped.
+    """
+    direct_results: list[tuple[dict[str, Any], list[DiscoveredNotice]]] = []
+    org_lookups: list[dict[str, Any]] = []
+    seen_urls: set[str] = set()
+    seen_orgs: set[str] = set()
+
+    for vid in videos:
+        title = (vid.get("title") or "").strip()
+        desc = (vid.get("description") or "").strip()
+        if not title or _SKIP_TITLE_RE.search(title) or _YT_NOISE_RE.search(title):
+            continue
+
+        # 1. Extract strictly verified official URLs directly from video description (drops Telegram/blogs/YT)
+        official_urls = extract_official_urls_from_html(desc)
+        for u in official_urls[:6]:
+            if u in seen_urls:
+                continue
+            seen_urls.add(u)
+            org_meta = _match_seeded_org(u, title, source_name)
+            is_pdf = u.lower().endswith(".pdf") or ".pdf?" in u.lower()
+            notice = DiscoveredNotice(
+                org_id=org_meta["org_id"],
+                org_name=org_meta["org_name"],
+                org_category=org_meta["category"],
+                official_url=org_meta["careers_url"] if is_official_domain(org_meta.get("careers_url", "")) else u,
+                notice_title=title[:180],
+                target_url=u,
+                is_pdf=is_pdf,
+            )
+            direct_results.append((org_meta, ("", [notice])))
+
+        # 2. Match ALL seeded orgs named in title + chapter lines (catches weekly roundups & Telegram-only descs!)
+        is_roundup = bool(re.search(r"(\d+\+?\s*(?:new\s*)?govt\s*jobs|week\s*update|last\s*week|golden\s*year)", title, re.IGNORECASE))
+        chapter_lines = "\n".join(
+            ln for ln in desc.splitlines()
+            if re.search(r"\b\d{1,2}:\d{2}\b", ln) or re.match(r"^\s*\d{1,2}[.)]\s+", ln)
+        )
+        scan_text = f"{title}\n{chapter_lines}" if is_roundup else title
+        for org_meta in extract_matching_seeded_orgs(scan_text, max_orgs=8 if is_roundup else 2):
+            oid = org_meta["org_id"]
+            if oid not in seen_orgs:
+                seen_orgs.add(oid)
+                org_lookups.append(org_meta)
+
+    return direct_results, org_lookups
+
+
+def _fetch_youtube_channel_videos_sync(channel_id: str, max_leads: int) -> list[dict[str, str]]:
+    """Fetch latest uploads via YouTube Data API v3 (2 quota units: playlistItems + videos.list)."""
+    from src.integrations.youtube_uploader import get_youtube_service
+
+    yt = get_youtube_service()
+    if not yt or not channel_id.startswith("UC"):
+        return []
+    uploads_pl = "UU" + channel_id[2:]
+    pl = yt.playlistItems().list(part="contentDetails", playlistId=uploads_pl, maxResults=min(25, max_leads)).execute()
+    vids = [it["contentDetails"]["videoId"] for it in pl.get("items", []) if it.get("contentDetails", {}).get("videoId")]
+    if not vids:
+        return []
+    vr = yt.videos().list(part="snippet", id=",".join(vids[:25])).execute()
+    return [
+        {"video_id": v["id"], "title": v["snippet"].get("title", ""), "description": v["snippet"].get("description", "")}
+        for v in vr.get("items", [])
+    ]
+
+
+async def _scan_youtube_channel_feed(
+    client: httpx.AsyncClient,
+    feed: dict[str, Any],
+    sem: asyncio.Semaphore,
+) -> list[tuple[dict[str, Any], tuple[str, list[DiscoveredNotice]]]]:
+    """Discover breaking official CS/IT notifications referenced by a monitored YouTube channel (never copies videos)."""
+    channel_id = (feed.get("channel_id") or "").strip()
+    max_leads = int(feed.get("max_leads", 12))
+    source_name = feed.get("source_name", "YouTube Discovery")
+    videos: list[dict[str, str]] = []
+
+    if channel_id:
+        try:
+            videos = await asyncio.to_thread(_fetch_youtube_channel_videos_sync, channel_id, max_leads)
+        except Exception as exc:
+            logger.debug("YouTube Data API discovery fallback to Atom RSS for %s: %s", channel_id, exc)
+
+    # Graceful fallback to public Atom RSS (zero API quota, titles only -> routed to official org portals)
+    if not videos and feed.get("url"):
+        async with sem:
+            try:
+                resp = await client.get(feed["url"])
+                if resp.status_code == 200:
+                    soup = BeautifulSoup(resp.text, "lxml-xml")
+                    for entry in soup.find_all("entry")[:max_leads]:
+                        t_tag = entry.find("title")
+                        d_tag = entry.find("media:description") or entry.find("description")
+                        videos.append({
+                            "title": t_tag.get_text(" ", strip=True) if t_tag else "",
+                            "description": d_tag.get_text("\n", strip=False) if d_tag else "",
+                        })
+            except Exception as exc:
+                logger.warning("YouTube RSS fallback failed (%s): %s", feed["url"], exc)
+                return []
+
+    direct_notices, org_lookups = extract_youtube_video_official_signals(videos, source_name)
+    out: list[tuple[dict[str, Any], tuple[str, list[DiscoveredNotice]]]] = [
+        (org_meta, ("", payload[1])) for org_meta, payload in direct_notices
+    ]
+    for org_meta in org_lookups[:8]:
+        try:
+            _, official_notices = await fetch_portal_notices(org_meta)
+            for off_notice in official_notices[:3]:
+                out.append((org_meta, ("", [off_notice])))
+        except Exception as exc:
+            logger.debug("Seeded portal hop failed (%s): %s", org_meta.get("org_id"), exc)
+
+    logger.info(
+        "Third-party discovery [%s]: %d YT uploads -> %d official URLs + %d seeded org portal checks",
+        feed["source_id"],
+        len(videos),
+        len(direct_notices),
+        len(org_lookups),
+    )
+    return out
+
+
 async def _scan_single_feed(
     client: httpx.AsyncClient,
     feed: dict[str, Any],
     sem: asyncio.Semaphore,
-) -> list[tuple[dict[str, Any], list[DiscoveredNotice]]]:
-    """Fetch one third-party RSS/HTML feed and verify outbound official URLs."""
-    url = feed["url"]
+) -> list[tuple[dict[str, Any], tuple[str, list[DiscoveredNotice]]]]:
+    """Fetch one third-party RSS/HTML/YouTube feed and verify outbound official URLs."""
     kind = feed.get("kind", "html")
+    if kind == "youtube_channel":
+        return await _scan_youtube_channel_feed(client, feed, sem)
+    url = feed["url"]
     max_leads = int(feed.get("max_leads", 8))
     leads: list[tuple[str, str, str]] = []  # (title, article_url, inline_html)
 

@@ -35,7 +35,7 @@ _NON_VACANCY_RE = re.compile(
 
 
 async def run_radar(
-    max_orgs: int = 150,
+    max_orgs: int = 180,
     max_new_jobs: int = 12,
     max_runtime_sec: int = 660,
     vip_only: bool = False,

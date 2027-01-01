@@ -47,5 +47,21 @@
     "kind": "html",
     "url": "https://www.sarkariresult.com/latestjob/",
     "max_leads": 10
+  },
+  {
+    "source_id": "YT_CS_IT_GOVT_JOB",
+    "source_name": "YouTube Discovery (@CS_IT_GOVT_Job)",
+    "kind": "youtube_channel",
+    "channel_id": "UCtTj--SNoq_SiS4-C0Qo3JQ",
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCtTj--SNoq_SiS4-C0Qo3JQ",
+    "max_leads": 12
+  },
+  {
+    "source_id": "YT_EASYBANKERS",
+    "source_name": "YouTube Discovery (@easybankers)",
+    "kind": "youtube_channel",
+    "channel_id": "UCRz9bZwLmPzPBzba2ZH4e2Q",
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCRz9bZwLmPzPBzba2ZH4e2Q",
+    "max_leads": 12
   }
 ]

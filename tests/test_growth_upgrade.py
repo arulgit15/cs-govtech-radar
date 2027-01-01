@@ -139,3 +139,50 @@ def test_scorer_demotes_micro_contract_and_boosts_high_demand_orgs():
     _, score_oicl, prio_oicl = score_opportunity(oicl)
     assert score_oicl >= 80
     assert prio_oicl in ("Immediate", "High")
+
+
+def test_youtube_channel_discovery_filters_noise_and_keeps_official_only():
+    import json
+    from src.config import CONFIG_DIR
+    from src.radar.third_party_discovery import (
+        extract_matching_seeded_orgs,
+        extract_youtube_video_official_signals,
+    )
+    from src.radar.verifier import is_official_domain
+
+    # 1. Verify all 7 newly added competitor orgs are seeded AND pass is_official_domain()
+    orgs = json.loads((CONFIG_DIR / "org_master_seed.json").read_text(encoding="utf-8"))
+    by_id = {o["org_id"]: o for o in orgs}
+    for oid in ("BIADA", "UKPSC", "PSTCL", "HPRCA", "HPPA_CRID", "INDIAN_NAVY", "RCF", "OICL", "NABFID", "STOCKHOLDING", "EMRS", "NMRC", "RRB"):
+        assert oid in by_id, f"Missing org {oid}"
+        assert is_official_domain(by_id[oid]["careers_url"]), f"Domain rejected for {oid}: {by_id[oid]['careers_url']}"
+
+    # 2. Verify noise/MCQ/exam-date skipped, Telegram/blog links dropped, official PDF kept, roundup catches multiple orgs
+    sample_videos = [
+        {
+            "title": "BPSC TRE 4.0 DBMS PART-4 | TOP 50 MCQ | रट लो ये Questions!",
+            "description": "Join Telegram https://t.me/fakechannel https://www.recruitment.nic.in/advt.pdf",
+        },
+        {
+            "title": "BPSC TRE 4.0 Exam Date 2027? परीक्षा कब होगी?",
+            "description": "Official https://www.bpsc.bih.nic.in/",
+        },
+        {
+            "title": "OICL AO 2027 Notification Out | IT Specialist",
+            "description": "Telegram: https://t.me/easybankers\nBlog: https://myblog.blogspot.com/oicl\nOfficial PDF: https://orientalinsurance.org.in/documents/oicl_ao_2027.pdf",
+        },
+        {
+            "title": "17 NEW Govt Jobs for CS/IT | Weekly Update",
+            "description": "0:00 Intro\n1:42 1. RCF Limited (Management Trainee - IT)\n2:43 2. UKPSC Assistant Engineer IT\n3:50 3. BISAG-N Young Professional",
+        },
+    ]
+    direct, lookups = extract_youtube_video_official_signals(sample_videos, "YT Test")
+    direct_urls = [p[1][0].target_url for _, p in direct]
+    assert direct_urls == ["https://orientalinsurance.org.in/documents/oicl_ao_2027.pdf"]
+    assert all("t.me" not in u and "blogspot" not in u and "nic.in" not in u for u in direct_urls)
+
+    lookup_ids = {o["org_id"] for o in lookups}
+    assert {"OICL", "RCF", "UKPSC", "BISAGN"}.issubset(lookup_ids)
+
+    # Confirm multi-org matcher skips generic prose without uppercase acronyms
+    assert extract_matching_seeded_orgs("This is a nice public notice for freshers") == []
