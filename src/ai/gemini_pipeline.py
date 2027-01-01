@@ -359,7 +359,7 @@ SCRIPT, TTS SPEECH, RETENTION & SEO RULES:
    - Scene 2-3 deliver Vacancy, Degree Filter & Last Date rapidly.
    - Final Short scene tells mobile viewers verbatim to check our channel's latest Long-Form breakdown video (by keyword title) + comment their degree, since Shorts links aren't clickable on mobile.
 6. SEARCH-FIRST HIGH-CTR SEO & EXAM POSTER THUMBNAILS:
-   - Generate `recommended_title` and 10 `seo_titles` under 72 characters each matching high-CTR Indian Govt IT format: `"<Org> Recruitment {cur_year} 🔥 <Post> Computer Science | Complete Eligibility"` or `"<Org> <Post> Notification OUT ({cur_year}) | CS/IT | Selection & Pay"`. NEVER start titles with "LucidPrep:" or "CS GovTech Radar:".
+   - Generate `recommended_title` and 10 `seo_titles` up to 95 characters each matching high-CTR Indian Govt IT search format: `"<Org> Recruitment {cur_year} | <Post> CS/IT | <Vacancies> Posts | <Verified ₹X LPA or ₹XXK/mo> | Freshers / No GATE"`. Only include Freshers/Permanent/No GATE/salary when strictly verified. NEVER start titles with "LucidPrep:" or "CS GovTech Radar:".
    - In `description` and `pinned_comment`, put every URL on its OWN separate line with newline breaks so adjacent words never stick to URLs.
    - Provide `chapters`, 4-5 `hashtags`, `community_post`, and 3 `thumbnail_concepts` using 3 different archetypes from: DEGREE_MATRIX, HERO_STAMP, SPLIT_COMPARISON, CLAUSE_ZOOM, SECTOR_SCENE with ultra-short 2-4 word high-contrast `hero_text`.
 """

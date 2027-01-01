@@ -159,7 +159,7 @@ def evaluate_video_qc(
             critical_ok = False
             issues.append(f"CRITICAL: Short title truncated or malformed: {title!r}")
     else:
-        if 28 <= len(title) <= 76 and not title.endswith("...") and not title.endswith("–"):
+        if 28 <= len(title) <= 100 and not title.endswith("...") and not title.endswith("–"):
             title_thumb += 6
         else:
             issues.append(f"Long title length/ending suboptimal ({len(title)} chars): {title!r}")

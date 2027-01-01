@@ -130,6 +130,16 @@ def _score_org_reputation(job: VerifiedJob) -> float:
             "iit",
             "cert-in",
             "cu-chayan",
+            "oicl",
+            "lic",
+            "nabard",
+            "nabfid",
+            "stockholding",
+            "railway",
+            "nmrc",
+            "dmrc",
+            "emrs",
+            "btsc",
         )
     ):
         return 10.0
@@ -139,7 +149,6 @@ def _score_org_reputation(job: VerifiedJob) -> float:
             "sbi",
             "kvs",
             "nvs",
-            "emrs",
             "dsssb",
             "nit",
             "csir",
@@ -153,9 +162,20 @@ def _score_org_reputation(job: VerifiedJob) -> float:
             "aai",
             "bis",
             "hpsc",
+            "bisag",
+            "nsic",
+            "indian ports",
+            "mppgcl",
+            "gsssb",
+            "sidbi",
+            "bob",
+            "bank of baroda",
+            "ippb",
+            "psb",
+            "bpsc",
         )
     ):
-        return 8.0
+        return 8.5
     return 5.5
 
 
@@ -189,14 +209,17 @@ def _score_salary(salary: str) -> float:
 
 
 def _is_narrow_long_fit(job: VerifiedJob) -> bool:
-    """Route PhD-only faculty & tiny 1-2 post contract notices to Shorts/Roundups instead of solo Long videos."""
+    """Route PhD-only faculty & tiny 1-4 post contract/JRF/walk-in notices to Shorts/Roundups instead of solo Long videos."""
     m = job.degree_matrix
     no_grad_cs = m.btech_cse != "Yes" and m.btech_it != "Yes" and m.mca != "Yes" and m.bca != "Yes"
     txt = f"{job.job_title} {m.equivalence_quote}".lower()
     if no_grad_cs and any(k in txt for k in ("ph.d", "phd", "doctorate")):
         return True
     vac = _extract_first_int(job.vacancy_count)
-    if job.recruitment_type in ("Contract", "Project") and 0 < vac <= 2 and _score_org_reputation(job) < 8.5:
+    is_micro_role = any(k in txt for k in ("jrf", "srf", "project associate", "project research", "post-doc", "postdoc", "fellowship", "apprentice", "clerk", "consultant", "walk-in", "walkin"))
+    if job.recruitment_type in ("Contract", "Project", "Apprenticeship") and 0 < vac <= 4 and _score_org_reputation(job) < 9.5:
+        return True
+    if is_micro_role and 0 < vac <= 5 and job.recruitment_type != "Permanent":
         return True
     return False
 

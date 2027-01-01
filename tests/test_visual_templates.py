@@ -146,7 +146,7 @@ def test_seo_formatter_chapters_urls_and_shorts_bridge(tmp_path):
 
     long_meta = build_seo_long_metadata(job, pkg, auds)
     assert not long_meta["title"].startswith("LucidPrep:")
-    assert len(long_meta["title"]) <= 72
+    assert len(long_meta["title"]) <= 96
     assert "CHAPTERS:\n00:00 " in long_meta["description"]
     assert "#" in long_meta["description"].splitlines()[-1]
 

@@ -111,13 +111,13 @@ def resolve_mascot_theme(
     if explicit_theme and explicit_theme in PALETTES:
         return explicit_theme
 
-    # Suitability bias per category
+    # Suitability bias: default job walkthroughs to bright clean studio UI (high readability & trust!)
     jid = (job.job_id or "").upper()
     org_cat = f"{job.organization} {job.org_category}".lower()
     if jid.startswith("EG-") or any(k in org_cat for k in ("career", "evergreen", "intern", "qualification")):
         preferred: ThemeId = "BLUE_HOODIE_DOODLE"
     elif any(k in org_cat for k in ("cyber", "defence", "drdo", "isro", "nic", "psu", "bank", "rail", "atom")):
-        preferred = "DARK_BLUEPRINT_VECTOR"
+        preferred = "BLUE_HOODIE_DOODLE"
     else:
         preferred = "CHALKBOARD_STICKMAN"
 

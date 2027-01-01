@@ -25,7 +25,8 @@ _THIRD_PARTY_CS_RE = re.compile(
     r"system\s+analyst|cyber|data\s+(?:scientist|analyst)|assistant\s+professor|"
     r"associate\s+professor|pgt\s+cs|jrf|srf|project\s+associate|gate\b|ibps\s+so|sbi\s+so|"
     r"specialist\s+officer|isro|drdo|barc|nic\b|nielit|cdac|c-dot|cert-in|bel\b|ecil|ongc|"
-    r"iocl|ntpc|pgcil|bhel|sail|cris)\b",
+    r"iocl|ntpc|pgcil|bhel|sail|cris|oicl|nabard|nabfid|stockholding|emrs|dsssb|nmrc|dmrc|"
+    r"rrb\s+je|railway\s+board|btsc|bisag|aai\b|sidbi|lic\s+aao|sebi\b|mppgcl|gsssb|nsic|indian\s+ports)\b",
     re.IGNORECASE,
 )
 _SKIP_TITLE_RE = re.compile(

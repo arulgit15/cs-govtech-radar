@@ -80,7 +80,7 @@ def _clean_short_headline(raw_head: str, fallback_title: str) -> str:
     return h
 
 
-def pick_search_first_title(job: VerifiedJob, pkg: VideoPackage, max_len: int = 72) -> str:
+def pick_search_first_title(job: VerifiedJob, pkg: VideoPackage, max_len: int = 96) -> str:
     """Select the highest-intent search-first title without weak channel-name prefixing or mid-word cuts."""
     candidates = [pkg.recommended_title] + list(pkg.seo_titles or [])
     cleaned_cands: list[str] = []
@@ -127,7 +127,7 @@ def _clean_tags_list(hashtags: list[str], extra: tuple[str, ...] = ()) -> list[s
         t = re.sub(r"[^A-Za-z0-9 &+-]", "", (raw or "").lstrip("#")).strip()
         if not t or t.lower() in seen:
             continue
-        if total_chars + len(t) + 1 > 440 or len(tags) >= 15:
+        if total_chars + len(t) + 1 > 480 or len(tags) >= 25:
             break
         seen.add(t.lower())
         tags.append(t)
@@ -163,7 +163,7 @@ def build_seo_long_metadata(
     scene_audios: list[SceneAudioResult],
 ) -> dict[str, Any]:
     """Build complete Long-Form SEO title, structured description + chapters + hashtags, and comment."""
-    title = pick_search_first_title(job, pkg, max_len=72)
+    title = pick_search_first_title(job, pkg, max_len=96)
     clean_desc = sanitize_url_newlines(pkg.description)
     # Remove trailing raw hashtag blocks from LLM body so bottom hashtags appear cleanly once
     clean_desc = re.sub(r"(?:\s*#[A-Za-z0-9_]+)+\s*$", "", clean_desc).strip()

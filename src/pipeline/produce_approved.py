@@ -32,6 +32,7 @@ from src.models import SceneSpec, VerifiedJob, VideoPackage
 from src.thumbnails.generate_thumbnails import generate_thumbnails_for_job, select_rotated_thumbnail
 from src.thumbnails.logo_fetcher import fetch_org_logo_data_uri
 from src.video.character_rigs import ThemeId, resolve_mascot_theme
+from src.video.pdf_proof import prepare_pdf_proof_pages
 from src.video.scene_renderer import render_animated_scenes
 from src.video.video_composer import compose_video
 
@@ -95,6 +96,7 @@ async def render_and_upload_package(
     long_scene_auds = []
     if do_long:
         long_audio_dir = job_dir / "audio_long"
+        pdf_proofs = await prepare_pdf_proof_pages(job, job_dir / "pdf_proof")
         long_scene_auds, long_wav, long_srt = await synthesize_scenes(
             long_scenes, long_audio_dir, words_per_cue=8
         )
@@ -105,6 +107,7 @@ async def render_and_upload_package(
             is_short=False,
             logo_data_uri=logo_uri,
             theme_id=theme_id,
+            pdf_proof_pages=pdf_proofs,
         )
         long_mp4 = compose_video(
             scene_pngs=long_clips,

@@ -172,13 +172,77 @@ def _clean_org_badge(org_name: str) -> str:
 
 
 def _clean_pay_badge(salary: str) -> str:
-    lvl = re.search(r"Level[-\s]?\d+", salary, re.IGNORECASE)
+    """Format salary cleanly WITHOUT ever slicing numbers mid-digit (e.g. '49,22')."""
+    raw = (salary or "").strip()
+    if not raw:
+        return "GOVT PAY"
+    lpa = re.search(r"₹?\s*(\d+(?:\.\d+)?)\s*LPA", raw, re.IGNORECASE)
+    if lpa:
+        return f"₹{lpa.group(1)} LPA"
+    lakh = re.search(r"₹?\s*(\d+(?:\.\d+)?)\s*LAKH", raw, re.IGNORECASE)
+    if lakh:
+        unit = "/MO" if any(k in raw.lower() for k in ("month", "/m", "pm", "p.m")) else ""
+        return f"₹{lakh.group(1)} LAKH{unit}"
+    # Range e.g. "47,790 - 49,220" or "56,100-1,77,500"
+    rng = re.search(r"₹?\s*([\d,]{4,})\s*[-–—to]+\s*₹?\s*([\d,]{4,})", raw, re.IGNORECASE)
+    if rng:
+        lo, hi = rng.group(1), rng.group(2)
+        if len(f"₹{lo}–{hi}") <= 18:
+            return f"₹{lo}–{hi}"
+        return f"₹{lo}+/MO"
+    amt = re.search(r"₹?\s*([\d,]{4,})", raw)
+    if amt:
+        return f"₹{amt.group(1)}/MO"
+    lvl = re.search(r"Level[-\s]?\d+", raw, re.IGNORECASE)
     if lvl:
         return lvl.group(0).upper()
-    amt = re.search(r"₹\s*[0-9,]+", salary)
-    if amt:
-        return amt.group(0)
-    return salary.split("(")[0].strip()[:18].upper()
+    return raw.split("(")[0].strip()[:18].upper()
+
+
+def _org_monogram(org_badge: str) -> str:
+    """Crisp 2-4 char initials badge when no verified official logo is cached."""
+    clean = re.sub(r"[^A-Za-z0-9 ]+", " ", (org_badge or "CS").upper()).strip()
+    words = [w for w in clean.split() if w not in ("OF", "THE", "AND", "FOR", "IN")]
+    if not words:
+        return "LP"
+    if len(words) == 1:
+        return words[0][:4]
+    return "".join(w[0] for w in words[:4])
+
+
+def _dynamic_font_px(text: str, tiers: list[tuple[int, int]]) -> int:
+    n = len((text or "").strip())
+    for max_chars, px in tiers:
+        if n <= max_chars:
+            return px
+    return tiers[-1][1]
+
+
+def _sanitize_poster_role_line(role_line: str, job: VerifiedJob) -> str:
+    """Never show anti-CTR negative copy, stale years (2024/2025), or redundant salary strings in the hero role box."""
+    clean = " ".join((role_line or "").split()).upper()
+    banned_hero = ("EXPERIENCE REQUIRED", "EXP REQUIRED", "GATE REQUIRED", "SKIP", "CHECK ELIGIBILITY", "READ THIS")
+    has_stale_year = bool(re.search(r"\b202[0-5]\b", clean))
+    is_redundant_salary = bool(re.search(r"\b(?:LAKH|LPA|RS\.?|₹)\b", clean)) and len(clean.split()) <= 5
+    if (
+        not clean
+        or has_stale_year
+        or is_redundant_salary
+        or any(b == clean or clean.startswith(b) for b in banned_hero)
+    ):
+        jt = re.sub(r"\([^)]*\)", "", (job.job_title or "CS / IT POST")).strip().upper()
+        words = jt.split()
+        out = ""
+        for w in words:
+            cand = f"{out} {w}".strip()
+            if len(cand) > 26:
+                break
+            out = cand
+        return out or "CS / IT OFFICER"
+    # Word-safe trim (never mid-word)
+    if len(clean) > 28 and " " in clean[:29]:
+        return clean[:28].rsplit(" ", 1)[0].strip()
+    return clean
 
 
 def _apply_world(spec: ThumbnailVariantSpec, world_id: str) -> ThumbnailVariantSpec:
@@ -350,60 +414,74 @@ def build_thumbnail_html(
     job: VerifiedJob,
     logo_data_uri: Optional[str] = None,
 ) -> str:
-    """Render full-bleed high-CTR Exam Poster thumbnail (Org Logo + Yellow CS/IT + Red Notification Out + Post/Pay)."""
+    """Render full-bleed high-CTR Exam Poster thumbnail (zero contradictions, zero truncation, timestamp safe-zone)."""
     dm = job.degree_matrix
     svg_art = _pick_sector_svg(job)
     is_light = spec.is_light
     world_cfg = THUMB_WORLDS.get(spec.color_world, THUMB_WORLDS["BLUE_WHITE_CLEAN"])
 
+    monogram = _org_monogram(spec.org_badge)
     logo_block = (
         f'<img class="org-logo-poster" src="{logo_data_uri}" alt="org" />'
         if logo_data_uri
-        else f'<div class="org-svg-poster">{svg_art}</div>'
+        else f'<div class="org-monogram">{html.escape(monogram)}</div>'
     )
 
     degree_banner = "COMPUTER SCIENCE & IT"
     if (job.role_track or "") == "Teaching_Faculty":
-        degree_banner = "CS / IT FACULTY & PGT"
-    elif dm.mca == "Yes" and dm.bca == "Yes":
-        degree_banner = "COMPUTER SCIENCE • MCA / BTech / BCA"
+        degree_banner = "CS / IT FACULTY • TEACHING"
+    elif dm.btech_cse == "Yes" and dm.mca == "Yes" and dm.bca == "Yes":
+        degree_banner = "BTech • MCA • BCA • BSc CS"
+    elif dm.btech_cse == "Yes" and dm.mca == "Yes":
+        degree_banner = "COMPUTER SCIENCE • BTech & MCA"
 
     red_ribbon = "NOTIFICATION OUT!"
     if spec.archetype == "DEGREE_MATRIX":
-        red_ribbon = "ELIGIBILITY CRITERIA OUT"
+        red_ribbon = "ELIGIBILITY & SYLLABUS OUT!"
     elif spec.archetype == "CLAUSE_ZOOM":
-        red_ribbon = "CHECK THIS CLAUSE!"
+        red_ribbon = "OFFICIAL NOTICE BREAKDOWN"
     elif spec.archetype == "SPLIT_COMPARISON":
-        red_ribbon = "SELECTION PROCESS OUT"
+        red_ribbon = "SELECTION & PAY OUT!"
 
-    role_line = f"{spec.hero_line_1} {spec.hero_line_2}".strip() or (job.job_title or "IT OFFICER").upper()
-    role_line = role_line[:30]
+    raw_role = f"{spec.hero_line_1} {spec.hero_line_2}".strip() or (job.job_title or "IT OFFICER").upper()
+    role_line = _sanitize_poster_role_line(raw_role, job)
 
-    posts_txt = (job.vacancy_count or "Check PDF").split("(")[0].strip()
+    posts_raw = (job.vacancy_count or "").split("(")[0].strip()
+    has_real_posts = posts_raw and posts_raw.lower() not in ("career roadmap", "check pdf", "not disclosed", "unknown")
+    posts_txt = f"{posts_raw} POSTS" if (has_real_posts and "post" not in posts_raw.lower() and "drive" not in posts_raw.lower()) else (posts_raw.upper() if has_real_posts else "CHECK PDF")
     pay_txt = _clean_pay_badge(job.salary or "GOVT PAY")
-    fresher_tag = "FRESHER ELIGIBLE" if job.fresher_eligible else "EXP / GATE REQUIRED"
+
+    # Strictly truthful, ZERO contradiction verified chips
+    fresher_tag = "FRESHER ELIGIBLE" if job.fresher_eligible else "EXP REQUIRED"
     gate_tag = "NO GATE" if not job.gate_required else "GATE REQ"
-    crest_top = spec.status_pill
-    crest_sub = (
-        ("PERMANENT GOVT" if job.recruitment_type == "Permanent" else f"{job.recruitment_type.upper()} JOB")
-        if crest_top.upper() == gate_tag
-        else gate_tag
-    )
-    bottom_hook = f"{fresher_tag}  •  {gate_tag}  •  COMPLETE SYLLABUS"
+    tenure_tag = "PERMANENT" if job.recruitment_type == "Permanent" else job.recruitment_type.upper()
+    crest_top = tenure_tag
+    crest_sub = gate_tag
+    bottom_hook = f"{fresher_tag}  •  {gate_tag}  •  {tenure_tag}"
 
-    right_metric_label = f"POST: {posts_txt}" if posts_txt.lower() not in ("career roadmap", "check pdf", "not disclosed") else pay_txt
-    right_metric_sub = pay_txt if right_metric_label != pay_txt else (f"LAST DATE: {job.deadline}" if job.deadline else "APPLY ONLINE")
+    # Center giant metric focal point (inspired by 20K–127K exam posters, safe from bottom-right timestamp!)
+    metric_primary = pay_txt
+    metric_secondary = posts_txt if has_real_posts else (f"LAST: {job.deadline}" if job.deadline else "APPLY ONLINE")
+    # Put huge vacancy count first when massive (>= 25 posts)
+    vac_num_m = re.search(r"\d+", posts_raw.replace(",", ""))
+    if vac_num_m and int(vac_num_m.group(0)) >= 25:
+        metric_primary, metric_secondary = posts_txt, pay_txt
 
-    mascot_pose = "warning" if spec.archetype == "CLAUSE_ZOOM" else ("shock" if spec.archetype == "HERO_STAMP" else "point")
+    org_display = _clean_org_badge(job.organization)
+    org_font = _dynamic_font_px(org_display, [(8, 78), (13, 62), (18, 50), (26, 40)])
+    role_font = _dynamic_font_px(role_line, [(16, 48), (22, 42), (30, 36)])
+    metric_font = _dynamic_font_px(metric_primary, [(10, 58), (14, 48), (19, 40)])
+
+    mascot_pose = "point" if spec.archetype != "CLAUSE_ZOOM" else "checklist"
     thumb_mascot = render_mascot_svg(
         str(world_cfg["mascot_theme"]),  # type: ignore[arg-type]
         mascot_pose,
-        width=96,
-        height=112,
+        width=82,
+        height=96,
     )
 
     megaphone_svg = (
-        '<svg width="56" height="56" viewBox="0 0 64 64" style="flex-shrink:0">'
+        '<svg width="52" height="52" viewBox="0 0 64 64" style="flex-shrink:0">'
         '<path d="M12 24 H24 L48 10 V54 L24 40 H12 Z" fill="#FACC15" stroke="#090D16" stroke-width="3.5" stroke-linejoin="round"/>'
         '<path d="M52 22 C58 26 58 38 52 42" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>'
         '</svg>'
@@ -411,7 +489,8 @@ def build_thumbnail_html(
 
     header_text_fg = "#090D16" if spec.color_world in ("WHITE_CRIMSON", "YELLOW_INK") else "#FFFFFF"
     stripe_border = "#090D16" if is_light else "#FFFFFF"
-    card_shadow = "0 10px 24px rgba(0,0,0,0.28)"
+    card_shadow = "0 12px 26px rgba(0,0,0,0.32)"
+    band_red_bg = "#DC2626" if spec.color_world != "DARK_RED_GOLD" else "#E11D48"
 
     return f"""<!DOCTYPE html>
 <html>
@@ -424,100 +503,121 @@ def build_thumbnail_html(
     width: 1280px; height: 720px; overflow: hidden;
     background: {spec.bg_hex};
     background-image:
-      repeating-linear-gradient(115deg, rgba(255,255,255,0.04) 0 18px, transparent 18px 44px),
-      radial-gradient(circle at 80% 18%, rgba(250,204,21,0.18), transparent 45%);
+      repeating-linear-gradient(118deg, rgba(255,255,255,0.05) 0 22px, transparent 22px 52px),
+      radial-gradient(circle at 86% 14%, rgba(250,204,21,0.26), transparent 44%),
+      radial-gradient(circle at 12% 88%, rgba(220,38,38,0.20), transparent 45%);
     font-family: 'Segoe UI', 'Impact', 'DejaVu Sans', sans-serif;
-    padding: 18px 24px 14px 24px;
+    padding: 20px 26px 18px 26px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     gap: 10px;
   }}
-  /* Row 1: Big Org Crest + Org Title + Sector Badge */
+  /* Row 1: Big crisp logo + responsive Org Name (zero ellipsis!) + Verified Tenure/GATE Crest */
   .poster-top {{
     display: flex; align-items: center; justify-content: space-between; gap: 18px;
-    height: 138px;
+    height: 146px;
   }}
   .org-hero-group {{
     display: flex; align-items: center; gap: 18px; flex: 1; min-width: 0;
   }}
   .org-logo-box {{
-    width: 132px; height: 132px; background: #FFFFFF; border-radius: 18px;
-    border: 4px solid {stripe_border};
-    display: flex; align-items: center; justify-content: center; padding: 10px;
+    width: 138px; height: 138px; background: #FFFFFF; border-radius: 22px;
+    border: 5px solid {stripe_border};
+    display: flex; align-items: center; justify-content: center; padding: 8px;
     box-shadow: {card_shadow}; flex-shrink: 0;
   }}
-  .org-logo-poster {{ max-width: 112px; max-height: 112px; object-fit: contain; display: block; }}
-  .org-svg-poster svg {{ width: 96px; height: 96px; color: #0A2B7A; display: block; }}
+  .org-logo-poster {{ width: 118px; height: 118px; object-fit: contain; display: block; }}
+  .org-monogram {{
+    width: 118px; height: 118px; border-radius: 14px;
+    background: linear-gradient(135deg, #0A2B7A 0%, #1D4ED8 100%);
+    color: #FACC15; font-size: 42px; font-weight: 900; letter-spacing: 0.02em;
+    display: flex; align-items: center; justify-content: center;
+  }}
   .org-name-giant {{
-    font-size: 80px; font-weight: 900; line-height: 0.96; letter-spacing: -0.02em;
+    font-size: {org_font}px; font-weight: 900; line-height: 1.0; letter-spacing: -0.02em;
     color: {header_text_fg};
-    text-shadow: 0 4px 14px rgba(0,0,0,0.35);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    text-shadow: {"none" if is_light else "0 5px 16px rgba(0,0,0,0.42)"};
+    word-break: break-word;
   }}
   .sector-crest {{
-    background: #FFFFFF; border: 4px solid #FACC15; border-radius: 16px;
+    background: #FFFFFF; border: 5px solid #FACC15; border-radius: 18px;
     padding: 10px 18px; display: flex; align-items: center; gap: 12px;
     box-shadow: {card_shadow}; flex-shrink: 0;
   }}
-  .sector-crest-svg svg {{ width: 72px; height: 72px; color: #0A2B7A; display: block; }}
+  .sector-crest-svg svg {{ width: 68px; height: 68px; color: #0A2B7A; display: block; }}
   .sector-badge-txt {{
-    font-size: 24px; font-weight: 900; color: #DC2626; line-height: 1.1; text-transform: uppercase;
+    font-size: 25px; font-weight: 900; color: #DC2626; line-height: 1.12; text-transform: uppercase;
   }}
   /* Row 2: Full-width Bright Yellow CS/IT Strip */
   .band-yellow {{
     width: 100%; background: #FACC15; color: #090D16;
-    border: 4px solid #090D16; border-radius: 14px;
-    padding: 8px 20px; text-align: center;
-    font-size: 52px; font-weight: 900; letter-spacing: 0.01em; line-height: 1.05;
+    border: 5px solid #090D16; border-radius: 16px;
+    padding: 9px 20px; text-align: center;
+    font-size: 48px; font-weight: 900; letter-spacing: 0.01em; line-height: 1.05;
     box-shadow: {card_shadow};
+    transform: rotate(-0.6deg);
   }}
-  /* Row 3: Full-width Crimson Urgent Ribbon */
+  /* Row 3: Giant Urgent Red Ribbon */
   .band-red {{
-    width: 100%; background: #DC2626; color: #FFFFFF;
-    border: 4px solid #FFFFFF; border-radius: 14px;
-    padding: 10px 22px; display: flex; align-items: center; justify-content: center; gap: 18px;
-    font-size: 62px; font-weight: 900; letter-spacing: 0.02em; line-height: 1.02;
-    box-shadow: 0 12px 26px rgba(220,38,38,0.45);
+    width: 100%; background: {band_red_bg}; color: #FFFFFF;
+    border: 5px solid #FFFFFF; border-radius: 16px;
+    padding: 11px 22px; display: flex; align-items: center; justify-content: center; gap: 16px;
+    font-size: 56px; font-weight: 900; letter-spacing: 0.015em; line-height: 1.04;
+    box-shadow: 0 14px 30px rgba(220,38,38,0.48);
+    transform: rotate(0.4deg);
   }}
-  /* Row 4: Full-width Crisp White Role Strip */
+  /* Row 4: Split High-CTR Pay / Vacancy Focal Point + Role Title */
+  .center-hero {{
+    display: grid; grid-template-columns: 1.18fr 0.82fr; gap: 16px; align-items: stretch;
+  }}
   .band-white {{
-    width: 100%; background: #FFFFFF; color: #0A2B7A;
-    border: 4px solid #0A2B7A; border-radius: 14px;
-    padding: 10px 20px; text-align: center;
-    font-size: 54px; font-weight: 900; line-height: 1.05; text-transform: uppercase;
+    background: #FFFFFF; color: #0A2B7A;
+    border: 5px solid #0A2B7A; border-radius: 16px;
+    padding: 14px 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
     box-shadow: {card_shadow};
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }}
-  /* Row 5: Bottom Split Criteria + Giant Post/Pay Box + Safe Timestamp Space */
+  .role-txt {{
+    font-size: {role_font}px; font-weight: 900; line-height: 1.06; text-transform: uppercase; color: #0A2B7A;
+  }}
+  .role-sub {{
+    margin-top: 6px; font-size: 24px; font-weight: 800; color: #059669; letter-spacing: 0.02em;
+  }}
+  .metric-hero {{
+    background: linear-gradient(135deg, #090D16 0%, #1E293B 100%);
+    border: 5px solid #FACC15; border-radius: 16px;
+    padding: 10px 18px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+    box-shadow: {card_shadow};
+  }}
+  .metric-main {{
+    font-size: {metric_font}px; font-weight: 900; color: #FDE047; line-height: 1.02; letter-spacing: -0.01em;
+  }}
+  .metric-sub {{
+    margin-top: 6px; font-size: 26px; font-weight: 900; color: #FFFFFF;
+    background: #DC2626; padding: 3px 16px; border-radius: 999px;
+  }}
+  /* Row 5: Bottom Strip with PROTECTED YouTube Timestamp Safe-Zone (right >= 230px empty of critical info!) */
   .poster-bottom {{
     display: flex; align-items: center; justify-content: space-between; gap: 14px;
-    padding-right: 118px; /* Keeps bottom-right clear for YouTube timestamp & mini mascot */
+    padding-right: 220px;
   }}
   .bottom-left {{
-    flex: 1; display: flex; flex-direction: column; gap: 6px;
+    flex: 1; display: flex; align-items: center; gap: 12px;
   }}
   .sub-yellow-strip {{
-    background: #FDE047; color: #090D16; border: 3px solid #090D16;
-    border-radius: 10px; padding: 7px 14px;
-    font-size: 27px; font-weight: 900; text-align: center;
+    flex: 1; background: #FDE047; color: #090D16; border: 4px solid #090D16;
+    border-radius: 12px; padding: 8px 16px;
+    font-size: 26px; font-weight: 900; text-align: center;
   }}
   .brand-tag {{
-    display: inline-block; align-self: flex-start;
-    background: #090D16; color: #FFFFFF; border: 2px solid #FACC15;
-    padding: 4px 12px; border-radius: 8px;
-    font-size: 19px; font-weight: 800; letter-spacing: 0.06em;
+    background: #090D16; color: #FFFFFF; border: 3px solid #FACC15;
+    padding: 8px 14px; border-radius: 12px;
+    font-size: 18px; font-weight: 900; letter-spacing: 0.05em; white-space: nowrap;
   }}
-  .post-pay-box {{
-    background: #DC2626; color: #FFFFFF; border: 4px solid #FACC15;
-    border-radius: 14px; padding: 8px 22px; text-align: center;
-    box-shadow: {card_shadow}; flex-shrink: 0;
-  }}
-  .pp-main {{ font-size: 40px; font-weight: 900; line-height: 1.05; color: #FDE047; }}
-  .pp-sub {{ font-size: 22px; font-weight: 800; color: #FFFFFF; margin-top: 2px; }}
+  /* Subtle corner mascot kept small so bottom-right timestamp (10:45) never covers pay/posts */
   .thumb-mascot {{
-    position: absolute; right: 14px; bottom: 16px; z-index: 4;
-    filter: drop-shadow(0 8px 14px rgba(0,0,0,0.4));
+    position: absolute; right: 112px; bottom: 12px; z-index: 4; opacity: 0.94;
+    filter: drop-shadow(0 6px 12px rgba(0,0,0,0.35));
   }}
 </style>
 </head>
@@ -525,7 +625,7 @@ def build_thumbnail_html(
   <div class="poster-top">
     <div class="org-hero-group">
       <div class="org-logo-box">{logo_block}</div>
-      <div class="org-name-giant">{html.escape(spec.org_badge)}</div>
+      <div class="org-name-giant">{html.escape(org_display)}</div>
     </div>
     <div class="sector-crest">
       <div class="sector-crest-svg">{svg_art}</div>
@@ -540,16 +640,21 @@ def build_thumbnail_html(
     <span>{html.escape(red_ribbon)}</span>
   </div>
 
-  <div class="band-white">{html.escape(role_line)}</div>
+  <div class="center-hero">
+    <div class="band-white">
+      <div class="role-txt">{html.escape(role_line)}</div>
+      <div class="role-sub">{html.escape(f"LAST DATE: {job.deadline}" if job.deadline else "OFFICIAL PDF BREAKDOWN")}</div>
+    </div>
+    <div class="metric-hero">
+      <div class="metric-main">{html.escape(metric_primary)}</div>
+      <div class="metric-sub">{html.escape(metric_secondary)}</div>
+    </div>
+  </div>
 
   <div class="poster-bottom">
     <div class="bottom-left">
       <div class="sub-yellow-strip">{html.escape(bottom_hook)}</div>
-      <div class="brand-tag">LUCIDPREP • OFFICIAL NOTIFICATION</div>
-    </div>
-    <div class="post-pay-box">
-      <div class="pp-main">{html.escape(right_metric_label[:18])}</div>
-      <div class="pp-sub">{html.escape(right_metric_sub[:22])}</div>
+      <div class="brand-tag">LUCIDPREP</div>
     </div>
   </div>
 

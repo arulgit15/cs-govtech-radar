@@ -11,6 +11,7 @@ from playwright.async_api import async_playwright
 
 from src.models import SceneSpec, VerifiedJob
 from src.thumbnails.logo_fetcher import fetch_org_logo_data_uri
+from src.video.pdf_proof import PdfProofPage, render_pdf_proof_html
 from src.video.character_rigs import (
     PALETTES,
     ThemeId,
@@ -132,25 +133,32 @@ def build_scene_html(
     is_short: bool = False,
     logo_data_uri: Optional[str] = None,
     theme_id: Optional[ThemeId] = None,
+    pdf_proof: Optional[PdfProofPage] = None,
 ) -> str:
-    """Build animated HTML/CSS/SVG layout featuring rotating 2D mascot, doodles & CTA outro."""
+    """Build bright clean briefing UI with real Official PDF proof split-screen & animated highlighter."""
     active_theme = resolve_mascot_theme(job, explicit_theme=theme_id)
     pal = PALETTES[active_theme]
+    # Always keep bright clean white briefing canvas on Long-Form job walkthroughs unless caller explicitly forces another theme
+    use_bright_exec = (not is_short) and (theme_id is None)
+    if use_bright_exec:
+        pal = PALETTES["BLUE_HOODIE_DOODLE"]
     pose = pose_for_visual_type(scene.visual_type)
+    vt = (scene.visual_type or "").upper()
+    show_large_mascot = is_short or vt == "OUTRO_CTA"
     mascot_svg = render_mascot_svg(
-        active_theme,
+        pal.theme_id,
         pose,
-        width=185 if is_short else 270,
-        height=220 if is_short else 325,
+        width=185 if is_short else (210 if show_large_mascot else 120),
+        height=220 if is_short else (255 if show_large_mascot else 142),
     )
-    doodle_ring = render_doodle_circle_svg(pal.accent_warn if scene.visual_type == "WARNING_VERDICT" else pal.accent_secondary)
+    doodle_ring = render_doodle_circle_svg(pal.accent_warn if vt == "WARNING_VERDICT" else pal.accent_secondary)
 
     width, height = (1080, 1920) if is_short else (1920, 1080)
     progress_pct = round((scene.scene_id / max(1, total_scenes)) * 100)
     nature_cls = "badge-warn" if job.recruitment_type in ("Contract", "Project") else "badge-perm"
 
     bullets_html = "".join(
-        f'<li class="li-stagger" style="--d:{0.22 + i * 0.18:.2f}s">'
+        f'<li class="li-stagger" style="--d:{0.20 + i * 0.24:.2f}s">'
         f'<span class="bullet-dot"></span><span>{html.escape(b)}</span></li>'
         for i, b in enumerate(scene.bullets[:4])
     )
@@ -161,14 +169,12 @@ def build_scene_html(
         else '<span class="brand-dot"></span>'
     )
 
-    # Reserve right 140px (Like/Comment UI) and bottom 655px (footer ends <=1265, leaving >=75px clear above burned captions at Y~1340..1530 & Shorts UI >=1540)
-    vt = (scene.visual_type or "").upper()
     bg_size = "32px 32px" if pal.theme_id == "BLUE_HOODIE_DOODLE" else "48px 48px"
-    pad = "100px 140px 655px 54px" if is_short else "52px 84px"
-    h1_size = "54px" if is_short else "54px"
-    li_size = "37px" if is_short else "29px"
+    pad = "100px 140px 655px 54px" if is_short else "36px 56px 28px 56px"
+    h1_size = "54px" if is_short else ("46px" if pdf_proof else "54px")
+    li_size = "37px" if is_short else ("26px" if pdf_proof else "30px")
     pill_bg = "#EFF6FF" if pal.is_light else "rgba(30,41,59,0.9)"
-    pill_border = "rgba(37,99,235,0.25)" if pal.is_light else "rgba(148,163,184,0.3)"
+    pill_border = "rgba(37,99,235,0.28)" if pal.is_light else "rgba(148,163,184,0.3)"
     perm_style = (
         "background: rgba(5,150,105,0.12); border-color: #059669; color: #047857;"
         if pal.is_light
@@ -179,7 +185,7 @@ def build_scene_html(
         if pal.is_light
         else "background: rgba(239,68,68,0.18); border-color: #EF4444; color: #FCA5A5;"
     )
-    card_shadow = "0 18px 42px rgba(15,23,42,0.10)" if pal.is_light else "0 24px 48px rgba(0,0,0,0.45)"
+    card_shadow = "0 14px 36px rgba(15,23,42,0.09)" if pal.is_light else "0 24px 48px rgba(0,0,0,0.45)"
 
     highlight_html = (
         f'<div class="highlight-wrap pop-in" style="--d:0.12s">'
@@ -190,11 +196,16 @@ def build_scene_html(
         else ""
     )
 
-    # Split Long-Form cleanly; never stack extra bullet box on OUTRO_CTA (prevents Shorts CTA overlap)
-    card_block = f'<div class="card pop-in" style="--d:0.15s"><ul>{bullets_html}</ul></div>' if (scene.bullets and vt != "OUTRO_CTA") else ""
+    # Keep PDF split-screen uncluttered: suppress redundant bullets on DEGREE_MATRIX (already shown visually)
+    hide_bullets_for_pdf = pdf_proof is not None and vt == "DEGREE_MATRIX"
+    card_block = (
+        f'<div class="card pop-in" style="--d:0.18s"><ul>{bullets_html}</ul></div>'
+        if (scene.bullets and vt != "OUTRO_CTA" and not hide_bullets_for_pdf)
+        else ""
+    )
 
-    stage_inner = (
-        f"""
+    if is_short:
+        stage_inner = f"""
         <div class="short-stage">
           {highlight_html}
           {body_widget}
@@ -202,18 +213,31 @@ def build_scene_html(
           <div class="mascot-dock-short">{mascot_svg}</div>
         </div>
         """
-        if is_short
-        else f"""
+    elif pdf_proof is not None and vt != "OUTRO_CTA":
+        proof_html = render_pdf_proof_html(pdf_proof)
+        stage_inner = f"""
+        <div class="pdf-split-stage">
+          <div class="pdf-split-left">{proof_html}</div>
+          <div class="pdf-split-right">
+            {highlight_html}
+            {body_widget}
+            {card_block}
+          </div>
+        </div>
+        """
+    else:
+        # Clean full-width executive layout; compact mascot ONLY on HOOK & OUTRO_CTA
+        dock = f'<div class="mascot-dock-long">{mascot_svg}</div>' if (show_large_mascot or vt == "HOOK") else ""
+        stage_inner = f"""
         <div class="long-stage">
           <div class="stage-left">
             {highlight_html}
             {body_widget}
             {card_block}
           </div>
-          <div class="mascot-dock-long">{mascot_svg}</div>
+          {dock}
         </div>
         """
-    )
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -261,8 +285,8 @@ def build_scene_html(
   .badge-warn {{ {warn_style} }}
   .main {{
     position: relative; z-index: 2;
-    flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px;
-    padding: 18px 0;
+    flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px;
+    padding: 12px 0; overflow: hidden;
   }}
   .sec-label {{
     font-size: 22px; font-weight: 800; letter-spacing: 0.1em;
@@ -279,8 +303,54 @@ def build_scene_html(
     flex: 1; display: flex; flex-direction: column; gap: 20px; min-width: 0;
   }}
   .mascot-dock-long {{
-    width: 300px; display: flex; justify-content: center; align-items: flex-end; flex-shrink: 0;
+    width: {"220px" if show_large_mascot else "148px"}; display: flex; justify-content: center; align-items: flex-end; flex-shrink: 0;
   }}
+  /* Official Notification PDF Split-Screen Proof + Live Yellow Highlighter / Red Circle */
+  .pdf-split-stage {{
+    display: grid; grid-template-columns: 0.96fr 1.04fr; gap: 26px; align-items: stretch;
+    width: 100%; flex: 1; min-height: 0; max-height: 675px; overflow: hidden;
+  }}
+  .pdf-split-left {{ min-width: 0; min-height: 0; display: flex; flex-direction: column; }}
+  .pdf-split-right {{ min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; overflow: hidden; }}
+  .pdf-proof-shell {{
+    flex: 1; display: flex; flex-direction: column;
+    background: #FFFFFF; border: 3px solid #0A2B7A; border-radius: 18px;
+    overflow: hidden; box-shadow: 0 18px 40px rgba(15,23,42,0.16);
+  }}
+  .pdf-proof-bar {{
+    background: #0A2B7A; color: #FFFFFF; padding: 10px 16px;
+    display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+  }}
+  .pdf-dot-red, .pdf-dot-yel, .pdf-dot-grn {{ width: 12px; height: 12px; border-radius: 50%; display: inline-block; }}
+  .pdf-dot-red {{ background: #EF4444; }}
+  .pdf-dot-yel {{ background: #FACC15; }}
+  .pdf-dot-grn {{ background: #22C55E; }}
+  .pdf-bar-label {{
+    margin-left: 8px; font-size: 16px; font-weight: 900; letter-spacing: 0.06em; color: #FDE047;
+  }}
+  .pdf-img-stage {{
+    position: relative; flex: 1; min-height: 0; background: #F1F5F9; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; padding: 6px;
+  }}
+  .pdf-page-wrap {{
+    position: relative; height: 100%; max-width: 100%; display: inline-flex;
+  }}
+  .pdf-page-img {{ height: 100%; width: auto; max-width: 100%; display: block; box-shadow: 0 4px 14px rgba(15,23,42,0.12); }}
+  .pdf-marker-sweep {{
+    position: absolute; background: rgba(250, 204, 21, 0.44); border-radius: 4px;
+    transform-origin: left center; transform: scaleX(0);
+    animation: markerSweep 0.65s cubic-bezier(0.22,1,0.36,1) forwards;
+    mix-blend-mode: multiply; pointer-events: none;
+  }}
+  .pdf-circle-mark {{
+    position: absolute; border: 4.5px solid #DC2626; border-radius: 14px;
+    box-shadow: 0 0 0 3px rgba(250,204,21,0.45);
+    opacity: 0; transform: scale(1.12);
+    animation: circleSnap 0.55s cubic-bezier(0.22,1,0.36,1) forwards;
+    pointer-events: none;
+  }}
+  @keyframes markerSweep {{ to {{ transform: scaleX(1); }} }}
+  @keyframes circleSnap {{ to {{ opacity: 1; transform: scale(1); }} }}
   .short-stage {{
     display: flex; flex-direction: column; gap: 18px; position: relative;
   }}
@@ -297,7 +367,7 @@ def build_scene_html(
     color: {pal.text_primary}; font-size: 26px; font-weight: 800;
   }}
   .doodle-ring {{
-    position: absolute; inset: -10px -14px; width: calc(100% + 28px); height: calc(100% + 20px);
+    position: absolute; inset: -10px -22px; width: calc(100% + 44px); height: calc(100% + 20px);
     pointer-events: none; z-index: 2;
   }}
   .doodle-draw-path {{
@@ -327,10 +397,11 @@ def build_scene_html(
   }}
   .deg-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }}
   .deg-card {{
-    padding: 15px 18px; border-radius: 14px;
-    display: flex; justify-content: space-between; align-items: center;
-    font-size: 22px; font-weight: 800; background: {pal.card_bg}; border: 1.5px solid {pal.card_border};
+    padding: 13px 16px; border-radius: 14px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    font-size: 20px; font-weight: 800; background: {pal.card_bg}; border: 1.5px solid {pal.card_border};
   }}
+  .deg-status {{ font-size: 16px; font-weight: 900; white-space: nowrap; }}
   .pill-yes {{ border-color: #10B981; background: rgba(16,185,129,0.14); }}
   .pill-yes .deg-status {{ color: #10B981; }}
   .pill-no {{ border-color: #EF4444; background: rgba(239,68,68,0.12); }}
@@ -515,6 +586,7 @@ async def render_scenes_to_png(
     is_short: bool = False,
     logo_data_uri: Optional[str] = None,
     theme_id: Optional[ThemeId] = None,
+    pdf_proof_pages: Optional[dict[str, PdfProofPage]] = None,
 ) -> list[Path]:
     """Render static final-state scene PNGs (used for quick previews/tests)."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -523,6 +595,7 @@ async def render_scenes_to_png(
     active_theme = resolve_mascot_theme(job, explicit_theme=theme_id)
     width, height = (1080, 1920) if is_short else (1920, 1080)
     rendered: list[Path] = []
+    proof_map = pdf_proof_pages or {}
 
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(headless=True)
@@ -530,6 +603,8 @@ async def render_scenes_to_png(
         page = await context.new_page()
 
         for scene in scenes:
+            vt = (scene.visual_type or "").upper()
+            proof = proof_map.get(vt) if not is_short else None
             html_str = build_scene_html(
                 scene,
                 job,
@@ -537,9 +612,10 @@ async def render_scenes_to_png(
                 is_short=is_short,
                 logo_data_uri=logo_data_uri,
                 theme_id=active_theme,
+                pdf_proof=proof,
             )
             await page.set_content(html_str, wait_until="load")
-            await page.evaluate("window.__setAnimTime(1600)")
+            await page.evaluate("window.__setAnimTime(2400)")
             png_path = out_dir / f"scene_{scene.scene_id:02d}.png"
             await page.screenshot(path=str(png_path), type="png")
             rendered.append(png_path)
@@ -558,6 +634,7 @@ async def render_animated_scenes(
     fps: int = 12,
     intro_dur: float = 1.5,
     loop_dur: float = 2.4,
+    pdf_proof_pages: Optional[dict[str, PdfProofPage]] = None,
 ) -> list[RenderedSceneClip]:
     """Capture true animated intro frames + seamless 2.4s gesture loop frames per scene."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -565,6 +642,7 @@ async def render_animated_scenes(
         logo_data_uri = await fetch_org_logo_data_uri(job.organization, job.official_url)
     active_theme = resolve_mascot_theme(job, explicit_theme=theme_id)
     width, height = (1080, 1920) if is_short else (1920, 1080)
+    proof_map = pdf_proof_pages or {}
 
     intro_count = max(1, int(round(intro_dur * fps)))
     loop_count = max(1, int(round(loop_dur * fps)))
@@ -576,6 +654,8 @@ async def render_animated_scenes(
         page = await context.new_page()
 
         for scene in scenes:
+            vt = (scene.visual_type or "").upper()
+            proof = proof_map.get(vt) if not is_short else None
             html_str = build_scene_html(
                 scene,
                 job,
@@ -583,6 +663,7 @@ async def render_animated_scenes(
                 is_short=is_short,
                 logo_data_uri=logo_data_uri,
                 theme_id=active_theme,
+                pdf_proof=proof,
             )
             await page.set_content(html_str, wait_until="load")
 
